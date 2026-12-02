@@ -23,7 +23,8 @@ const KINDS = [
     lines: [
       'Eee, my house is glowing!',
       'Snowflake bulbs make the lights chase along the wire. So pretty!',
-      'There are bulbs frozen in the pond. Go skating!',
+      'Wrap a full strand around a pine tree! Decorated trees give you ornaments to hang.',
+      'There are bulbs frozen in the heart-shaped rink. Go skating!',
     ],
   },
   {
