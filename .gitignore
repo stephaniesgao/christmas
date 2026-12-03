@@ -6,3 +6,4 @@ server/node_modules
 
 # full-size generated art sources (the game uses the compressed .webp copies)
 lights/art/raw-*
+lights/media/

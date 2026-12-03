@@ -8,7 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { buildWorld, CABIN, getGlowTexture } from './world.js';
-import { sfx } from './audio.js';
+import { sfx, setMusic } from './audio.js';
 import { createVillagers } from './villagers.js';
 import { buildLodge, buildInterior, makeMug } from './lodge.js';
 import { showIntro } from './intro.js';
@@ -278,6 +278,20 @@ Object.keys(ORNAMENT_ICONS).forEach((kind, i) => {
   ui.tray.appendChild(btn);
   trayButtons[kind] = btn;
 });
+// the tray folds away to a little tag on the edge of the screen, and back again
+const trayToggle = document.createElement('button');
+trayToggle.type = 'button';
+trayToggle.className = 'tray-toggle';
+trayToggle.setAttribute('aria-label', 'Hide ornaments');
+trayToggle.textContent = '✕';
+ui.tray.prepend(trayToggle);
+trayToggle.addEventListener('click', () => {
+  const folding = !ui.tray.classList.contains('folded');
+  ui.tray.classList.toggle('folded', folding);
+  trayToggle.textContent = folding ? 'Ornaments' : '✕';
+  trayToggle.setAttribute('aria-label', folding ? 'Show ornaments' : 'Hide ornaments');
+  if (folding && state.selectedOrnament) selectOrnament(state.selectedOrnament);
+});
 function updateOrnamentUI() {
   for (const kind in trayButtons) {
     const btn = trayButtons[kind];
@@ -334,8 +348,12 @@ const state = {
 
 // ---------- player ----------
 const player = new THREE.Group();
-// spawn on the open side of the plaza (between two cabins), facing the big tree
-player.position.set(0, 0, -17);
+// spawn on the plaza in a gap between a lamp post and a cabin, so nothing stands
+// between her and the camera; she faces the camera with the big tree behind her
+const SPAWN_ANGLE = Math.PI * 1.6;
+const SPAWN_YAW = Math.atan2(Math.cos(SPAWN_ANGLE), Math.sin(SPAWN_ANGLE));
+player.position.set(Math.cos(SPAWN_ANGLE) * 13, 0, Math.sin(SPAWN_ANGLE) * 13);
+player.rotation.y = SPAWN_YAW;
 scene.add(player);
 const body = new THREE.Group();
 player.add(body);
@@ -520,6 +538,8 @@ function addEyelashes(mesh, rig) {
   const lashMat = new THREE.MeshStandardMaterial({ color: 0x0a090c, roughness: 0.5 });
   const group = new THREE.Group();
   group.position.set(0, -0.7, -0.13); // head bone sits at (0, 0.7, 0.13) in model space
+  // measure each eye, then average the two so the lashes come out as mirror images
+  const fits = {};
   for (const side of ['L', 'R']) {
     const pts = eyes[side];
     if (pts.length < 8) continue;
@@ -530,26 +550,35 @@ function addEyelashes(mesh, rig) {
     const minX = trim(xs, 0.05);
     const maxX = trim(xs, 0.95);
     const topY = trim(ys, 0.95);
-    const cx = (minX + maxX) / 2;
-    const cy = (trim(ys, 0.05) + topY) / 2;
-    const zMax = Math.max(...pts.map((p) => p[2]));
+    const cyS = (trim(ys, 0.05) + topY) / 2;
+    const halfWS = (maxX - minX) / 2;
+    fits[side] = { ax: Math.abs((minX + maxX) / 2), cy: cyS, halfW: halfWS, halfH: topY - cyS || halfWS, zMax: Math.max(...pts.map((p) => p[2])) };
+  }
+  const both = fits.L && fits.R;
+  const avg = both ? Object.fromEntries(Object.keys(fits.L).map((k) => [k, (fits.L[k] + fits.R[k]) / 2])) : fits.L || fits.R;
+  for (const side of ['L', 'R']) {
+    if (!avg) break;
     const sx = side === 'L' ? 1 : -1; // outward along x
-    const halfW = (maxX - minX) / 2;
-    const halfH = (topY - cy) || halfW;
-    // three lashes fanned around the outer top of the eye
-    [0.25, 0.5, 0.78].forEach((a, k) => {
-      const ang = (0.5 - a * 0.42) * Math.PI; // from top toward the outer side
-      const bx = cx + sx * Math.cos(ang) * halfW * 0.95;
-      const by = cy + Math.sin(ang) * halfH * 0.95;
-      const len = 0.045 + k * 0.012;
-      const dirX = sx * (0.35 + k * 0.35);
-      const dirY = 1 - k * 0.25;
-      const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(bx, by, zMax + 0.004),
-        new THREE.Vector3(bx + dirX * len * 0.5, by + dirY * len * 0.7, zMax + 0.018),
-        new THREE.Vector3(bx + dirX * len, by + dirY * len * 0.8, zMax + 0.012),
-      );
-      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 6, 0.0065 - k * 0.0006, 4, false), lashMat));
+    const cx = sx * avg.ax;
+    const { cy, halfW, halfH, zMax } = avg;
+    // five lashes fanned round the outer top of the eye, longest at the corner: each
+    // grows out of the lid line and lifts into a soft upward flick at the tip
+    [0.3, 0.45, 0.6, 0.74, 0.88].forEach((a, k) => {
+      const ang = (0.5 - a * 0.5) * Math.PI; // from near the top of the eye toward its outer corner
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const bx = cx + sx * ca * halfW * 1.0;
+      const by = cy + sa * halfH * 1.0;
+      const nx = sx * ca; // outward from the eye
+      const ny = sa;
+      const len = 0.02 + k * 0.006;
+      const z = zMax + 0.006;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(bx, by, z),
+        new THREE.Vector3(bx + nx * len * 0.5, by + ny * len * 0.45, z + 0.01),
+        new THREE.Vector3(bx + nx * len * 0.95, by + ny * len * 0.75 + len * 0.3, z + 0.014),
+      ]);
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.0055 - k * 0.0004, 4, false), lashMat));
     });
     // a soft lash line along the top of the eye
     const arc = new THREE.EllipseCurve(cx, cy, halfW * 1.02, halfH * 1.02, Math.PI * 0.15, Math.PI * 0.85, false);
@@ -688,13 +717,8 @@ let stephScale = 1;
 let stephModel = null;
 
 // ---------- dress up ----------
-const LOOK_KEY = 'havenfall-look';
+// every visit starts in the default look
 let look = { ...DEFAULT_LOOK };
-try {
-  look = cleanLook(JSON.parse(localStorage.getItem(LOOK_KEY) || 'null'));
-} catch {
-  /* private mode: keep the default look */
-}
 const lookU = makeLookUniforms();
 applyLookUniforms(lookU, look);
 let lashes = null;
@@ -719,11 +743,6 @@ function setLook(key, id) {
   applyLookUniforms(lookU, look);
   if (key === 'style') loadCharacter(look.style).then((c) => look.style === c.style && wearCharacter(c));
   refreshAccessories();
-  try {
-    localStorage.setItem(LOOK_KEY, JSON.stringify(look));
-  } catch {
-    /* not saved, still applied */
-  }
   updateDressUI();
   sendMyState(1);
 }
@@ -738,7 +757,7 @@ let walkPhase = 0;
 let walkAmt = 0;
 
 // ---------- camera ----------
-const orbit = { yaw: Math.PI, pitch: 0.42, dist: 15 };
+const orbit = { yaw: SPAWN_YAW, pitch: 0.42, dist: 15 };
 const camTarget = new THREE.Vector3();
 
 // is this point inside a tree's branches or a cabin? Cabins use their real shape (walls,
@@ -790,6 +809,25 @@ function updateCamera(dt) {
       camera.up.set(0, 0, -1);
       camera.lookAt(cocoaLook.copy(top).add(new THREE.Vector3(0.55, 0, 0)));
       camera.up.set(0, 1, 0);
+      return;
+    }
+    const stepName = COCOA_STEPS[cocoa.step];
+    if (stepName === 'pour' || stepName === 'toppings') {
+      // close on the mug, nudged so it sits left of the recipe card; a touch wider
+      // while pouring so the pot tipping in is in the shot too
+      const mugAt = interior.cocoa.mug.group.getWorldPosition(new THREE.Vector3());
+      if (stepName === 'pour') {
+        // frame the mug and the pot tipping into it, both left of the recipe card
+        const focus = mugAt.clone().lerp(interior.cocoa.potTop(), 0.5);
+        cocoaCam.copy(focus).add(new THREE.Vector3(0.75, 1.35, 2.75));
+        camera.position.lerp(cocoaCam, 1 - Math.exp(-dt * 5));
+        camera.lookAt(cocoaLook.copy(focus).add(new THREE.Vector3(0.62, -0.05, 0)));
+      } else {
+        // toppings: look down into the mug so you can see what lands on the cocoa
+        cocoaCam.copy(mugAt).add(new THREE.Vector3(0.55, 1.75, 1.35));
+        camera.position.lerp(cocoaCam, 1 - Math.exp(-dt * 5));
+        camera.lookAt(cocoaLook.copy(mugAt).add(new THREE.Vector3(0.6, 0.05, 0)));
+      }
       return;
     }
     cocoaCam.copy(interior.stationLook).add(new THREE.Vector3(0.3, 1.7, 3.2));
@@ -1612,7 +1650,11 @@ const snowmen = createSnowmen({
     return !colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 2.5);
   },
 });
-snowmen.onHint = () => toast('Keep rolling! Push a smaller snowball into a big one to stack a snowman.');
+snowmen.onHint = (kind) => {
+  if (kind === 'stacked') toast('Two down! Roll a smaller snowball for his head and push it onto the top.');
+  else if (kind === 'tooBig') toast('That one is too big for the top. The head has to be smaller than the ball under it.');
+  else toast('Keep rolling! Push a smaller snowball into a big one to stack a snowman.');
+};
 snowmen.onBuilt = (base) => {
   sfx.cabinDone();
   const kinds = Object.keys(ORNAMENTS);
@@ -1620,11 +1662,84 @@ snowmen.onBuilt = (base) => {
   state.ornaments[k] += 1;
   updateOrnamentUI();
   ui.tray.classList.remove('hidden');
-  toast(`⛄ You built a snowman! He gave you a ${ORNAMENTS[k].label}.`);
+  toast(`⛄ You built a snowman! He gave you a ${ORNAMENTS[k].label}. Now give him a face, a nose, a scarf, arms and a hat.`);
+  updateSnowKit();
   const [mid, head] = base.stack;
   net.event({ k: 'snowman', p: [+base.pos.x.toFixed(2), +base.pos.z.toFixed(2)], r: [base.r, mid.r, head.r].map((v) => +v.toFixed(2)) });
 };
+// the snowman kit: pick a part, then click the snowman to put it on
+const SNOW_PARTS = { face: '⚫ Face', nose: '🥕 Nose', scarf: '🧣 Scarf', arms: '🌿 Arms', hat: '🎩 Hat' };
+const snowKit = document.getElementById('snow-kit');
+const snowKitButtons = {};
+for (const [kind, label] of Object.entries(SNOW_PARTS)) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'kit-part';
+  b.textContent = label;
+  b.addEventListener('click', () => {
+    state.snowPart = state.snowPart === kind ? null : kind;
+    if (state.snowPart && state.selectedOrnament) selectOrnament(state.selectedOrnament);
+    updateSnowKit();
+  });
+  snowKit.append(b);
+  snowKitButtons[kind] = b;
+}
+function nearestWaitingSnowman() {
+  let best = null;
+  let bestD = 10;
+  for (const b of snowmen.waiting()) {
+    const d = Math.hypot(b.pos.x - player.position.x, b.pos.z - player.position.z);
+    if (d < bestD) {
+      bestD = d;
+      best = b;
+    }
+  }
+  return best;
+}
+function updateSnowKit() {
+  const near = !state.inside && nearestWaitingSnowman();
+  snowKit.classList.toggle('hidden', !near);
+  if (!near) {
+    if (state.snowPart) state.snowPart = null;
+    return;
+  }
+  for (const [kind, b] of Object.entries(snowKitButtons)) {
+    b.classList.toggle('done', !near.needs.has(kind));
+    b.disabled = !near.needs.has(kind);
+    b.classList.toggle('selected', state.snowPart === kind);
+  }
+  if (state.snowPart && !near.needs.has(state.snowPart)) state.snowPart = null;
+}
+function placeSnowPart() {
+  raycaster.setFromCamera(mouse, camera);
+  const hit = raycaster.intersectObjects(snowmen.pickables(), false)[0];
+  if (!hit) return false;
+  const base = snowmen.baseOf(hit.object);
+  if (!base || !snowmen.placePart(base, state.snowPart, hit.point)) return false;
+  sfx.hook();
+  // straight on to the next part still needed
+  state.snowPart = snowmen.PARTS.find((k) => base.needs.has(k)) || null;
+  updateSnowKit();
+  return true;
+}
+snowmen.onDressed = () => {
+  sfx.cabinDone();
+  const kinds = Object.keys(ORNAMENTS);
+  const k = kinds[Math.floor(Math.random() * kinds.length)];
+  state.ornaments[k] += 1;
+  updateOrnamentUI();
+  ui.tray.classList.remove('hidden');
+  toast(`⛄ Looking dapper! Your snowman gave you another ${ORNAMENTS[k].label}.`);
+  updateSnowKit();
+};
+let snowKitTimer = 0;
+
 function updatePrints(dt, t) {
+  snowKitTimer -= dt;
+  if (snowKitTimer <= 0) {
+    snowKitTimer = 0.25;
+    updateSnowKit();
+  }
   printRefresh -= dt;
   if (printRefresh > 0) return;
   printRefresh = 0.1;
@@ -2701,9 +2816,19 @@ const treeTargets = [];
 function treeShape(t) {
   return t.grand ? { baseY: 2.2, height: 15.6, radius: 6.4 } : { baseY: 0.85 * t.s, height: 6.05 * t.s, radius: 2.75 * t.sx };
 }
+// how far the boughs reach out at height y. Pines are stacked tiers that each flare
+// out at their bottom edge, so follow the tiers (plus their ragged tips) rather than
+// a smooth cone, or lights and ornaments end up buried in the branches.
 function radiusAt(t, y) {
   const sh = treeShape(t);
-  return Math.max(0.15, sh.radius * (1 - (y - sh.baseY) / sh.height));
+  if (t.grand) return Math.max(0.15, sh.radius * (1 - (y - sh.baseY) / sh.height));
+  const yy = y / t.s;
+  let r = 0.12;
+  for (const tier of world.forest.tiers) {
+    const k = (yy - (tier.y - tier.h / 2)) / tier.h;
+    if (k >= 0 && k <= 1) r = Math.max(r, tier.r * (1 - k));
+  }
+  return r * 1.1 * t.sx;
 }
 for (const t of [...pines, grandPine]) {
   t.lightStrands = 0;
@@ -2742,7 +2867,7 @@ class WrapCurve extends THREE.Curve {
   }
   getPoint(u, target = new THREE.Vector3()) {
     const y = this.y0 + (this.y1 - this.y0) * u + this.lift;
-    const r = radiusAt(this.tree, y) * 0.95 + 0.12;
+    const r = radiusAt(this.tree, y) + 0.1;
     const a = this.a0 + u * this.turns * Math.PI * 2;
     return target.set(this.tree.x + Math.cos(a) * r, y, this.tree.z + Math.sin(a) * r);
   }
@@ -3014,9 +3139,10 @@ function setGhost(kind) {
   scene.add(ghost);
 }
 function ornamentSpot(hit, target) {
-  // tuck it just inside the branch tips, facing outward
+  // hang it on the outside of the boughs at that height, facing outward
   const out = new THREE.Vector3(hit.point.x - hit.tree.x, 0, hit.point.z - hit.tree.z).normalize();
-  target.position.copy(hit.point).addScaledVector(out, 0.05);
+  const r = hit.tree.grand ? Math.hypot(hit.point.x - hit.tree.x, hit.point.z - hit.tree.z) + 0.05 : radiusAt(hit.tree, hit.point.y) + 0.05;
+  target.position.set(hit.tree.x + out.x * r, hit.point.y, hit.tree.z + out.z * r);
   target.rotation.set(0, Math.atan2(out.x, out.z), 0);
 }
 function selectOrnament(kind) {
@@ -3025,6 +3151,7 @@ function selectOrnament(kind) {
     return;
   }
   state.selectedOrnament = state.selectedOrnament === kind ? null : kind;
+  if (state.selectedOrnament) state.snowPart = null;
   setGhost(state.selectedOrnament);
   updateOrnamentUI();
   updateHint();
@@ -3079,6 +3206,10 @@ function pickHook() {
 
 function onClick() {
   if (!state.playing || state.photo) return;
+  if (state.snowPart) {
+    if (!placeSnowPart()) toast('Click on your snowman to put it on him.');
+    return;
+  }
   if (state.selectedOrnament) {
     const hit = pickTree();
     if (hit) placeOrnament(hit);
@@ -3214,6 +3345,13 @@ window.addEventListener('blur', () => Object.assign(move, { f: 0, b: 0, l: 0, r:
 
 // music comes from a Spotify playlist embed; the ornament button opens and closes it
 const SPOTIFY_SRC = 'https://open.spotify.com/embed/playlist/3VK8V1tzOAGcCiuwgjOTzv?utm_source=generator&theme=0';
+// Spotify needs a signed-in, DRM-capable browser; the game's own tune always works
+const villageTune = document.getElementById('village-tune');
+villageTune.addEventListener('click', () => {
+  const on = setMusic(villageTune.dataset.on !== '1');
+  villageTune.dataset.on = on ? '1' : '0';
+  villageTune.textContent = on ? '❚❚ pause the village tune' : '▶ play the village tune';
+});
 function toggleMusic(force) {
   const panel = ui.spotify;
   const open = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
@@ -3604,9 +3742,9 @@ async function joinRoom(code) {
 }
 
 // ---------- the opening story ----------
-// (skipped with ?debug or ?skipintro so testing can jump straight in)
+// it always plays before the title card; ?skipintro jumps straight in for testing
 const params = new URLSearchParams(location.search);
-if (params.has('debug') || params.has('skipintro')) ui.title.classList.remove('hidden');
+if (params.has('skipintro')) ui.title.classList.remove('hidden');
 else showIntro(() => ui.title.classList.remove('hidden'));
 
 // ---------- loop ----------

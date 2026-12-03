@@ -40,15 +40,18 @@
         <p class="kicker">a cozy little light-hanging game</p>
         <h1>Havenfall Lights</h1>
         <p class="story">
-          The snowy village has gone dark. Gather bulbs from the snow, string them together, and hang them on
-          every cabin until the whole town sparkles and the great tree lights up.
+          The snowy village has gone dark, and everyone's coming home for Christmas. Light up every cabin
+          until the whole town sparkles and the great tree blazes.
         </p>
         <button id="start" class="btn" type="button">Start decorating</button>
-        <ol class="how">
-          <li>Walk over bulbs to fill your strand</li>
-          <li>Click a glowing hook on a cabin</li>
-          <li>Click another hook on the same side</li>
-        </ol>
+        <ul class="how">
+          <li><b>Hang lights:</b> walk over bulbs to fill your strand, then click two hooks on a cabin</li>
+          <li><b>Trim the trees:</b> wrap a pine in lights for a star and ornaments to hang</li>
+          <li><b>Play in the snow:</b> roll snowballs into snowmen, make snow angels, skate the heart rink</li>
+          <li><b>Warm up:</b> make hot chocolate in the Lodge</li>
+          <li><b>Dress up</b> and <b>play together</b> with a friend's invite code</li>
+        </ul>
+        <p class="secret">...and a few other Christmas surprises. You'll just have to find them.</p>
       </div>
     </section>
 
@@ -64,6 +67,10 @@
       <div id="spotify" class="spotify hidden">
         <div class="spotify-head"><span>Christmas playlist</span><button id="spotify-close" type="button" aria-label="Hide the player">✕</button></div>
         <div class="spotify-frame"></div>
+        <div class="spotify-alt">
+          Not playing? <a href="https://open.spotify.com/playlist/3VK8V1tzOAGcCiuwgjOTzv" target="_blank" rel="noopener">Open in Spotify ↗</a>
+          or <button id="village-tune" type="button">▶ play the village tune</button>
+        </div>
       </div>
       <button id="photo-toggle" class="bauble green" type="button" aria-label="Photo mode (P)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7l1.6-2.5h4.8L16 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
@@ -88,6 +95,7 @@
       </div>
 
       <div id="ornament-tray" class="tray hidden" aria-label="Ornaments"></div>
+      <div id="snow-kit" class="snow-kit hidden" aria-label="Dress the snowman"></div>
 
       <button id="together-btn" class="tag together-btn" type="button">Play together</button>
       <section id="together" class="together hidden" aria-label="Play together">

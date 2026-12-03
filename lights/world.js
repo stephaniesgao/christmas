@@ -454,6 +454,7 @@ function buildForest(scene, colliders, avoid) {
   const active = new Set();
   return {
     trees,
+    tiers,
     shake(t) {
       t.shake = 1;
       t.snowLeft = 0;

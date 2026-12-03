@@ -185,33 +185,29 @@ h1 {
 }
 
 .how {
-  margin: 26px auto 0;
+  margin: 18px auto 0;
   padding: 0;
-  max-width: 300px;
+  max-width: 440px;
   list-style: none;
-  counter-reset: step;
   text-align: left;
-  font-size: 19px;
+  font-size: 17px;
+  line-height: 1.35;
   color: var(--ink);
 }
 .how li {
-  counter-increment: step;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  position: relative;
   margin: 6px 0;
+  padding-left: 22px;
 }
 .how li::before {
-  content: counter(step);
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 2px solid var(--red);
-  border-radius: 50% 45% 55% 48%;
+  content: '✦';
+  position: absolute;
+  left: 0;
   color: var(--red);
-  font-size: 16px;
+}
+.how b {
+  color: var(--red);
+  font-weight: 400;
 }
 
 /* ---------- HUD ---------- */
@@ -1046,6 +1042,12 @@ body.photo-mode #prompt {
 .cel.walk img { animation: cel-walk .55s ease-in-out infinite alternate; transform-origin: 50% 100%; }
 .cel.bob img { animation: cel-bob 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
 .cel.hug img { animation: cel-hug 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+/* everyone busy at work: a quick, happy working rhythm */
+/* frame-by-frame cels: every drawing is stacked in the same spot, only one shows */
+.cel.anim img + img { position: absolute; left: 0; top: 0; }
+.cel.anim img.off { visibility: hidden; }
+.cel.busy img { animation: cel-busy .9s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes cel-busy { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-0.8%) scale(1.01, .99); } 60% { transform: translateY(0.3%) scale(.995, 1.01); } }
 @keyframes cel-walk { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-1.6%) rotate(1deg); } }
 @keyframes cel-bob { 50% { transform: translateY(-1.2%) rotate(-1deg); } }
 @keyframes cel-hug { 50% { transform: scale(1.025, .985); } }
@@ -1060,6 +1062,8 @@ body.photo-mode #prompt {
   padding: 14px 22px 16px; border-radius: 14px; background: radial-gradient(ellipse at center, rgba(12, 8, 18, .55), rgba(12, 8, 18, 0) 72%);
   text-shadow: 0 2px 10px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9); }
 .caption.big { bottom: auto; top: 26vh; }
+/* scenes full of people put their words up in the sky instead */
+.caption.top { bottom: auto; top: 7vh; }
 .caption .kicker { margin: 0 0 4px; font-family: 'Libre Baskerville', Georgia, serif; font-style: italic; font-size: 15px; letter-spacing: .18em; text-transform: uppercase; color: #ffd98f; }
 .caption h2 { margin: 0; font-family: 'Berkshire Swash', 'Lilita One', serif; font-weight: 400; font-size: clamp(36px, 6vw, 64px); line-height: 1.05; color: #fff1c4; text-shadow: 3px 3px 0 #a3262b, 0 0 30px rgba(255,220,150,.45); }
 .caption.big h2 { font-size: clamp(56px, 10vw, 116px); }
@@ -1153,4 +1157,107 @@ body.photo-mode .bauble.gold {
 /* "as drawn": keep the model's own colour */
 .dress .swatch.drawn {
   background: conic-gradient(#e88a2c 0 25%, #718c81 0 50%, #ba5c21 0 75%, #8c4c08 0);
+}
+
+/* ornament tray: fold it away to a tag, and back */
+.tray-toggle {
+  align-self: flex-end;
+  margin: -4px -2px 0 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  color: #4a2f10;
+  cursor: pointer;
+}
+.tray.folded {
+  padding: 8px 10px;
+}
+.tray.folded .tray-slot {
+  display: none;
+}
+.tray.folded .tray-toggle {
+  margin: 0;
+  writing-mode: vertical-rl;
+  font-family: 'Patrick Hand', sans-serif;
+  font-size: 17px;
+  letter-spacing: 0.04em;
+}
+
+/* snowman kit: the parts left to put on him */
+.snow-kit {
+  position: fixed;
+  left: 50%;
+  bottom: 128px;
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  transform: translateX(-50%) rotate(-0.6deg);
+  background: var(--kraft);
+  box-shadow: 3px 4px 0 rgba(8, 10, 28, 0.45);
+}
+.kit-part {
+  padding: 4px 10px 3px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.85);
+  font-family: 'Patrick Hand', sans-serif;
+  font-size: 17px;
+  color: #3a2716;
+  cursor: pointer;
+}
+.kit-part.selected {
+  border-color: var(--red);
+  background: #fde7e2;
+}
+.kit-part.done {
+  opacity: 0.35;
+  text-decoration: line-through;
+  cursor: default;
+}
+body.photo-mode .snow-kit {
+  display: none;
+}
+
+/* title card: the hint at secrets */
+.card .secret {
+  margin: 12px 0 0;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.spotify-alt {
+  padding: 6px 4px 2px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.spotify-alt a {
+  color: var(--green);
+}
+.spotify-alt button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--red);
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* the intro's song: a little prompt until it's playing */
+.intro-sound {
+  position: fixed;
+  top: 7vh;
+  left: 18px;
+  z-index: 3;
+  padding: 6px 14px;
+  border: 1px solid rgba(244, 231, 204, 0.4);
+  border-radius: 999px;
+  background: rgba(13, 9, 7, 0.6);
+  color: #f4e7cc;
+  font-family: 'Libre Baskerville', Georgia, serif;
+  font-size: 13px;
+  cursor: pointer;
 }

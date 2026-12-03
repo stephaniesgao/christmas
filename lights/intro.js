@@ -21,7 +21,8 @@ const SCENES = [
   {
     bg: 'street',
     cam: [[1.06, 2, 0], [1.14, -3, -1]],
-    chars: [{ src: 'wave', h: 50, from: [6, 98], to: [34, 97], walk: true }],
+    capTop: true,
+    chars: [{ frames: ['walk-1', 'walk-2', 'walk-3', 'walk-2'], fps: 4, h: 52, from: [6, 98], to: [34, 97] }],
     fx: { snow: 0.8 },
     kicker: 'Once upon a December',
     title: 'This is Steph.',
@@ -30,34 +31,38 @@ const SCENES = [
   {
     bg: 'home',
     cam: [[1.12, 3, 1], [1.04, -2, 0]],
-    chars: [{ src: 'present', h: 62, from: [30, 104], to: [44, 99], walk: true }],
-    fx: { glow: [{ x: 24, y: 33, r: 14, color: '255,150,60', pulse: 0.35 }], sparkle: { x: 90, y: 30, w: 14, h: 30 } },
+    capTop: true,
+    chars: [{ frames: ['wrap-1', 'wrap-2'], fps: 2.5, h: 50, from: [42, 100], to: [46, 96] }],
+    fx: { glow: [{ x: 24, y: 33, r: 14, color: '255,150,60', pulse: 0.35 }], sparkle: { x: 90, y: 30, w: 14, h: 30 }, confetti: { x: 46, y: 80, w: 34 } },
     kicker: 'Growing up',
     title: 'Wrapping presents',
-    text: 'Her family filled every December with traditions: ribbons and bows spread across the living-room floor...',
+    text: 'Every December was full of traditions. Steph and her big sister spread ribbons and paper across the living-room floor...',
   },
   {
     bg: 'kitchen',
     cam: [[1.04, -2, 0], [1.13, 2, -2]],
-    chars: [{ src: 'baking', h: 74, from: [26, 128], to: [26, 103], bob: true }],
-    fx: { flour: { x: 26, y: 62 }, glow: [{ x: 8, y: 52, r: 10, color: '255,140,60', pulse: 0.3 }] },
+    capTop: true,
+    chars: [{ frames: ['bake-1', 'bake-2'], fps: 2.5, h: 64, from: [44, 110], to: [44, 97] }],
+    fx: { flour: { x: 31, y: 74 }, glow: [{ x: 8, y: 52, r: 10, color: '255,140,60', pulse: 0.3 }] },
     kicker: 'Growing up',
     title: 'Baking cookies',
-    text: '...flour on her nose, and one spoonful of dough for every tray in the oven...',
+    text: '...rolling dough and cutting stars together, with flour on everyone\'s nose...',
   },
   {
     bg: 'hill',
     cam: [[1.08, 3, 2], [1.08, -3, -1]],
-    chars: [{ src: 'sled', h: 30, from: [22, 44], to: [96, 102], rot: [16, 22], ease: 'in', spray: true }],
+    chars: [{ frames: ['sleddad-1', 'sleddad-2'], fps: 3, h: 34, from: [20, 44], to: [96, 104], rot: [16, 22], ease: 'in', spray: true }],
     fx: { snow: 0.6 },
     kicker: 'Growing up',
     title: 'Sledding',
-    text: '...racing down the big hill until her cheeks went pink...',
+    text: '...flying down the big hill on Dad\'s toboggan until their cheeks went pink...',
   },
   {
-    bg: 'movie',
-    cam: [[1.03, 0, 0], [1.14, -4, -1]],
-    fx: { tv: { x: 87, y: 44, r: 13 } },
+    bg: 'fort',
+    cam: [[1.03, 0, 0], [1.12, -3, -1]],
+    capTop: true,
+    chars: [{ frames: ['movie-1', 'movie-2'], fps: 2, h: 50, from: [30, 100], to: [33, 96] }],
+    fx: { tv: { x: 85, y: 52, r: 12 }, popcorn: { x: 30, y: 68 } },
     kicker: 'Growing up',
     title: 'Movie nights',
     text: '...and Christmas movies, watched from the best blanket fort in the world.',
@@ -65,7 +70,8 @@ const SCENES = [
   {
     bg: 'station',
     cam: [[1.12, -3, 0], [1.04, 3, 0]],
-    chars: [{ src: 'suitcase', h: 66, from: [22, 99], to: [52, 98], walk: true }],
+    capTop: true,
+    chars: [{ frames: ['trip-1', 'trip-2', 'trip-3', 'trip-2'], fps: 4, h: 68, from: [22, 99], to: [52, 98] }],
     fx: { snow: 0.5, steam: { x: 15, y: 28 } },
     kicker: 'Then',
     title: 'Steph grew up',
@@ -74,7 +80,7 @@ const SCENES = [
   {
     bg: 'apartment',
     cam: [[1.04, 0, 0], [1.16, -6, -3]],
-    fx: { steam: { x: 53, y: 82 }, glow: [{ x: 64, y: 40, r: 12, color: '255,210,140', pulse: 0.12 }] },
+    fx: { steam: { x: 68, y: 78 }, glow: [{ x: 93, y: 47, r: 12, color: '255,210,140', pulse: 0.12 }] },
     kicker: 'Every year',
     title: 'She counts the days',
     text: 'All year long she waits for the one thing she loves most...',
@@ -82,7 +88,8 @@ const SCENES = [
   {
     bg: 'home',
     cam: [[1.16, -4, 0], [1.06, 0, 0]],
-    chars: [{ src: 'family', h: 88, from: [50, 112], to: [50, 102], hug: true }],
+    capTop: true,
+    chars: [{ frames: ['hug-1', 'hug-2'], fps: 1.6, h: 88, from: [50, 110], to: [50, 102] }],
     fx: { glow: [{ x: 24, y: 33, r: 14, color: '255,150,60', pulse: 0.35 }], hearts: { x: 50, y: 12 } },
     kicker: 'Coming home',
     title: 'Together for Christmas',
@@ -91,7 +98,8 @@ const SCENES = [
   {
     bg: 'village',
     cam: [[1.02, 0, 2], [1.12, -2, -1]],
-    chars: [{ src: 'lights', h: 62, from: [12, 98], to: [42, 97], walk: true }],
+    capTop: true,
+    chars: [{ frames: ['coil-1', 'coil-2', 'coil-3', 'coil-2'], fps: 4, h: 64, from: [12, 98], to: [42, 97] }],
     fx: { snow: 1 },
     final: true,
     kicker: 'This year',
@@ -118,8 +126,14 @@ export function showIntro(onDone) {
               <div class="frame">
                 <img class="bg" src="${ART}bg-${sc.bg}.webp" alt="" decoding="async" />
                 ${(sc.chars || [])
-                  .map(
-                    (c) => `<div class="cel ${c.walk ? 'walk' : ''} ${c.bob ? 'bob' : ''} ${c.hug ? 'hug' : ''}" style="height:${c.h}%">
+                  .map((c) =>
+                    // a cel with `frames` flips through hand-drawn poses like real cel
+                    // animation; the frames share one canvas size, so they stack exactly
+                    c.frames
+                      ? `<div class="cel anim" style="height:${c.h}%">
+                      ${c.frames.map((fr, k) => `<img class="${k ? 'off' : ''}" src="${ART}char-${fr}.webp" alt="" decoding="async" />`).join('')}
+                    </div>`
+                      : `<div class="cel ${c.walk ? 'walk' : ''} ${c.bob ? 'bob' : ''} ${c.hug ? 'hug' : ''} ${c.busy ? 'busy' : ''}" style="height:${c.h}%">
                       <img src="${ART}char-${c.src}.webp" alt="" decoding="async" />
                     </div>`,
                   )
@@ -132,7 +146,7 @@ export function showIntro(onDone) {
           <div class="vignette"></div>
           <div class="bars"></div>
           ${SCENES.map(
-            (sc, i) => `<div class="caption ${sc.big ? 'big' : ''}" data-i="${i}">
+            (sc, i) => `<div class="caption ${sc.big ? 'big' : ''} ${sc.capTop ? 'top' : ''}" data-i="${i}">
               <p class="kicker">${sc.kicker}</p>
               <h2>${sc.title}</h2>
               <p class="line">${sc.text}</p>
@@ -144,8 +158,42 @@ export function showIntro(onDone) {
         </div>
       </div>
     </div>
-    <button class="intro-skip" type="button">Skip story</button>`;
+    <button class="intro-skip" type="button">Skip story</button>
+    <button class="intro-sound" type="button">♪ Play the song</button>`;
   root.classList.remove('hidden');
+
+  // "What Christmas Means to Me" plays under the story. Browsers only allow sound after
+  // you've clicked or pressed a key, so it starts on the first one (or the button).
+  const song = new Audio('./media/intro-song.mp4');
+  song.volume = 0.7;
+  const soundBtn = root.querySelector('.intro-sound');
+  let songOn = false;
+  const startSong = () => {
+    if (songOn) return;
+    song.play().then(() => {
+      songOn = true;
+      soundBtn.textContent = '♪ Pause the song';
+    }).catch(() => {});
+  };
+  soundBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (songOn) {
+      song.pause();
+      songOn = false;
+      soundBtn.textContent = '♪ Play the song';
+      soundBtn.dataset.muted = '1';
+    } else {
+      delete soundBtn.dataset.muted;
+      startSong();
+    }
+  });
+  const firstGesture = () => {
+    if (!soundBtn.dataset.muted) startSong();
+  };
+  root.addEventListener('pointerdown', firstGesture);
+  window.addEventListener('keydown', firstGesture);
+  // try straight away too, in case this browser allows it
+  startSong();
 
   const scroller = root.querySelector('.intro-scroll');
   const shots = [...root.querySelectorAll('.shot')];
@@ -238,6 +286,12 @@ export function showIntro(onDone) {
         el.style.left = `${x + par}%`;
         el.style.top = `${y}%`;
         el.style.transform = `translate(-50%, -100%) rotate(${rot}deg)`;
+        if (c.frames) {
+          // flip to the next drawing every 1/fps seconds while the scene is on screen
+          const imgs = el.children;
+          const fi = reduce ? 0 : Math.floor(t * (c.fps || 3) + j * 0.5) % imgs.length;
+          for (let q = 0; q < imgs.length; q++) imgs[q].classList.toggle('off', q !== fi);
+        }
         if (c.spray && op > 0.3 && p > 0.02 && p < 0.98) {
           const [sx, sy, u] = toScreen(i, x - 8, y - 6);
           for (let q = 0; q < 3; q++)
@@ -249,6 +303,16 @@ export function showIntro(onDone) {
       if (fx.flour && Math.random() < dt * 14 * op) {
         const [sx, sy, u] = toScreen(i, 50 + (fx.flour.x - 50) * Math.min(1, window.innerWidth / frames[i].offsetWidth) + (Math.random() - 0.5) * 8, fx.flour.y);
         spawn({ x: sx, y: sy, vx: (Math.random() - 0.5) * 20, vy: -10 - Math.random() * 20, life: 0, max: 2.4, kind: 'flour', size: (0.8 + Math.random() * 1.6) * u * 0.14 });
+      }
+      if (fx.confetti && Math.random() < dt * 16 * op) {
+        const cf = fx.confetti;
+        const [sx, sy, u] = toScreen(i, cf.x + (Math.random() - 0.5) * cf.w, cf.y);
+        const cols = ['#d8343c', '#2f7d4a', '#f3d36b', '#f6f2ea', '#3a6cc0'];
+        spawn({ x: sx, y: sy, vx: (Math.random() - 0.5) * 60, vy: -60 - Math.random() * 70, life: 0, max: 2.2, kind: 'confetti', size: (0.5 + Math.random() * 0.6) * u * 0.5, color: cols[Math.floor(Math.random() * cols.length)], spin: Math.random() * 6 });
+      }
+      if (fx.popcorn && Math.random() < dt * 6 * op) {
+        const [sx, sy, u] = toScreen(i, fx.popcorn.x + (Math.random() - 0.5) * 4, fx.popcorn.y);
+        spawn({ x: sx, y: sy, vx: (Math.random() - 0.5) * 70, vy: -110 - Math.random() * 60, life: 0, max: 1.3, kind: 'popcorn', size: (0.6 + Math.random() * 0.4) * u * 0.45 });
       }
       if (fx.steam && Math.random() < dt * 5 * op) {
         const [sx, sy, u] = toScreen(i, fx.steam.x + (Math.random() - 0.5) * 2, fx.steam.y);
@@ -320,7 +384,11 @@ export function showIntro(onDone) {
       const lk = b.life / b.max;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (b.kind === 'snow') b.vy += 160 * dt;
+      if (b.kind === 'snow' || b.kind === 'popcorn') b.vy += 160 * dt;
+      if (b.kind === 'confetti') {
+        b.vy += 60 * dt;
+        b.vx *= 1 - dt * 1.5;
+      }
       if (b.kind === 'flour') b.vx += Math.sin(t * 2 + b.y) * dt * 6;
       const a = lk < 0.15 ? lk / 0.15 : 1 - (lk - 0.15) / 0.85;
       if (b.kind === 'snow' || b.kind === 'flour') {
@@ -328,6 +396,23 @@ export function showIntro(onDone) {
         g.beginPath();
         g.arc(b.x, b.y, b.size, 0, Math.PI * 2);
         g.fill();
+      } else if (b.kind === 'confetti') {
+        // little scraps of wrapping paper tumbling down
+        g.save();
+        g.translate(b.x + Math.sin(t * 4 + b.spin) * 6, b.y);
+        g.rotate(t * 3 + b.spin);
+        g.scale(1, Math.abs(Math.sin(t * 5 + b.spin)) + 0.2);
+        g.globalAlpha = a;
+        g.fillStyle = b.color;
+        g.fillRect(-b.size, -b.size * 0.6, b.size * 2, b.size * 1.2);
+        g.restore();
+      } else if (b.kind === 'popcorn') {
+        g.fillStyle = `rgba(255,248,226,${a})`;
+        for (const [ox, oy] of [[0, 0], [0.7, -0.3], [-0.6, -0.4], [0.1, -0.8]]) {
+          g.beginPath();
+          g.arc(b.x + ox * b.size, b.y + oy * b.size, b.size * 0.7, 0, Math.PI * 2);
+          g.fill();
+        }
       } else if (b.kind === 'steam') {
         g.fillStyle = `rgba(255,255,255,${0.16 * a})`;
         g.beginPath();
@@ -373,6 +458,15 @@ export function showIntro(onDone) {
     if (!alive) return;
     alive = false;
     window.removeEventListener('resize', resize);
+    window.removeEventListener('keydown', firstGesture);
+    // let the song fade away as the story closes
+    const fade = setInterval(() => {
+      song.volume = Math.max(0, song.volume - 0.05);
+      if (song.volume <= 0.01) {
+        song.pause();
+        clearInterval(fade);
+      }
+    }, 80);
     root.classList.add('leaving');
     setTimeout(() => {
       root.classList.add('hidden');

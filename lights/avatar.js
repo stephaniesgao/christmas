@@ -98,8 +98,8 @@ const colorOf = (key, id) => OPTIONS[key].find((o) => o.id === id)?.color || OPT
 // Both models are 1.9 units tall with the same layout, so the regions are shared; the
 // reference colours are each model's own (sampled from their textures).
 export const PART_REFS = {
-  girl: { bootTop: 0.17, coat: '#c37323', scarf: '#ba5c21', mitts: '#9d511d', boots: '#8c4c08', others: ['#6d4d31', '#634c38', '#f0c8a0', '#e0a471', '#f4efe6'] },
-  boy: { bootTop: 0.25, coat: '#718c81', scarf: '#7a604c', mitts: '#685441', boots: '#795127', others: ['#764e2a', '#6a5e4a', '#f0cba2', '#f1e0c0', '#f4efe6'] },
+  girl: { bootTop: 0.176, bootMax: 0.192, coat: '#c37323', scarf: '#ba5c21', mitts: '#9d511d', boots: '#8c4c08', others: ['#6d4d31', '#614b37', '#f0c8a0', '#e0a471', '#f4efe6'] },
+  boy: { bootTop: 0.186, bootMax: 0.2, coat: '#718c81', scarf: '#7a604c', mitts: '#685441', boots: '#795127', others: ['#764e2a', '#685036', '#f0cba2', '#f1e0c0', '#f4efe6'] },
 };
 function hsv(r, g, b) {
   const mx = Math.max(r, g, b);
@@ -155,10 +155,10 @@ export function tagParts(mesh, style) {
     const c = hsv(px[o] / 255, px[o + 1] / 255, px[o + 2] / 255);
     // which parts could be here at all
     const cand = [];
-    if (y < ref.bootTop + 0.05) cand.push(4);
+    if (y < ref.bootMax) cand.push(4);
     if (y > 0.2) cand.push(1);
-    if (y > 0.27 && y < 0.55 && ax > 0.3) cand.push(3);
-    if ((y > 0.84 && y < 1.16) || (y > 0.58 && ax < 0.24 && z > 0.15)) cand.push(2);
+    if (y > 0.24 && y < 0.58 && ax > 0.27) cand.push(3);
+    if ((y > 0.84 && y < 1.16) || (y > 0.55 && ax < 0.2 && z > 0.3)) cand.push(2);
     let best = 0;
     let bestD = 1.3;
     for (const k of cand) {
@@ -176,10 +176,22 @@ export function tagParts(mesh, style) {
         bestD = dc;
       }
     }
-    // skin, hair, trousers and so on win if they're a closer match
-    if (best) for (const ot of others) if (hsvDist(c, ot) < bestD) best = 0;
-    // everything below the top of the boots is boot (a clean line, no speckles)
+    // dark creases in the scarf are still the scarf
+    if (!best && cand.includes(2) && y > 0.84 && hsvDist(c, R[2]) < 2.1 && hsvDist(c, R[2]) < hsvDist(c, R[1])) {
+      best = 2;
+      bestD = hsvDist(c, R[2]);
+    }
+    // skin, hair, trousers and so on win if they're a closer match (but trousers can't
+    // claim a mitten: Forrest's mittens are nearly the same brown)
+    if (best) others.forEach((ot, oi) => {
+      if (best === 3 && oi === 1) return;
+      // (and hair can't claim the scarf below the hairline)
+      if (best === 2 && oi === 0 && y < 1.1) return;
+      if (hsvDist(c, ot) < bestD) best = 0;
+    });
+    // low down it's all boot (no speckles); nearer the cuff, colour decides boot vs trousers
     if (y < ref.bootTop) best = 4;
+    if (best === 4 && y > ref.bootMax) best = 0;
     parts[i] = best;
   }
   // tidy up: an untagged vertex inside a small cube that's mostly one part joins that
@@ -206,7 +218,9 @@ export function tagParts(mesh, style) {
     for (let p = 1; p <= 4; p++) if (v[p] > v[best]) best = p;
     const total = v[0] + v[1] + v[2] + v[3] + v[4];
     // only fill gaps; never repaint a vertex already tagged as another part
-    if (!parts[i] && best && v[best] / total > 0.28) parts[i] = best;
+    if (!parts[i] && best && v[best] / total > 0.28 && !(best === 4 && pos.getY(i) > ref.bootTop)) parts[i] = best;
+    // a stray coat speck inside the scarf (or scarf speck on the coat) joins its neighbours
+    else if ((parts[i] === 1 || parts[i] === 2) && best && best !== parts[i] && (best === 1 || best === 2) && v[best] / total > 0.6) parts[i] = best;
   }
   }
   mesh.geometry.setAttribute('aPart', new THREE.BufferAttribute(parts, 1));
@@ -243,7 +257,26 @@ export function lookShader(u) {
     shader.fragmentShader =
       'flat varying float vPart;\nvarying float vModelY;\nvarying vec3 vModelPos;\n' +
       decl.join('\n') +
-      '\n' +
+      `
+      vec3 rgb2hsvL(vec3 c) {
+        float mx = max(c.r, max(c.g, c.b));
+        float mn = min(c.r, min(c.g, c.b));
+        float d = mx - mn;
+        float h = 0.0;
+        if (d > 1e-5) {
+          if (mx == c.r) h = mod((c.g - c.b) / d, 6.0);
+          else if (mx == c.g) h = (c.b - c.r) / d + 2.0;
+          else h = (c.r - c.g) / d + 4.0;
+        }
+        return vec3(h * 60.0, mx > 0.0 ? d / mx : 0.0, mx);
+      }
+      float hsvDistL(vec3 a, vec3 b) {
+        float dh = abs(a.x - b.x);
+        if (dh > 180.0) dh = 360.0 - dh;
+        float s = min(a.y, b.y);
+        return length(vec3(dh / 10.0 * min(1.0, s * 3.0), (a.y - b.y) / 0.22, (a.z - b.z) / 0.3));
+      }
+      ` +
       shader.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -269,11 +302,21 @@ export function lookShader(u) {
         diffuseColor.rgb = mix(diffuseColor.rgb, hairCol, hairMask);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.011, 0.016) + vec3(0.2, 0.2, 0.26) * lum, ink * (1.0 - hairMask));
         hairMask = max(hairMask, ink);
+        // where the scarf meets the coat, decide pixel by pixel which one this is, by how
+        // close the painted colour is to each (the per-vertex tag is too coarse there)
+        float part = vPart;
+        bool scarfZone = vModelY > 0.84 || (vModelY > 0.55 && abs(vModelPos.x) < 0.2 && vModelPos.z > 0.3);
+        if ((part > 0.5 && part < 2.5) && scarfZone) {
+          vec3 h = rgb2hsvL(sc);
+          float dCoat = hsvDistL(h, rgb2hsvL(pow(uRef1, vec3(1.0 / 2.2))));
+          float dScarf = hsvDistL(h, rgb2hsvL(pow(uRef2, vec3(1.0 / 2.2))));
+          part = dScarf < dCoat ? 2.0 : 1.0;
+        }
         // clothes: swap the part's drawn colour for the chosen one, keeping the shading
         vec3 col = uCol1; vec3 ref = uRef1; float on = uOn1;
-        if (vPart > 1.5) { col = uCol2; ref = uRef2; on = uOn2; }
-        if (vPart > 2.5) { col = uCol3; ref = uRef3; on = uOn3; }
-        if (vPart > 3.5) { col = uCol4; ref = uRef4; on = uOn4; }
+        if (part > 1.5) { col = uCol2; ref = uRef2; on = uOn2; }
+        if (part > 2.5) { col = uCol3; ref = uRef3; on = uOn3; }
+        if (part > 3.5) { col = uCol4; ref = uRef4; on = uOn4; }
         float refLum = max(dot(ref, vec3(0.299, 0.587, 0.114)), 0.01);
         vec3 recol = col * clamp(lum / refLum, 0.0, 1.6);
         partMask = clothes * on;

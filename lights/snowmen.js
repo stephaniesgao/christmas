@@ -93,6 +93,7 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
     restack(base);
     burst(top.pos.clone(), snowWhite, 14, 2.2, 4);
     if (base.stack.length === 2) finish(base);
+    else onHint?.('stacked');
     return true;
   }
   function canStack(top, base) {
@@ -101,62 +102,133 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
     return base.stack.length < 2 && top.r < below.r * 0.95 && !top.stack.length;
   }
 
-  function finish(base) {
+  // three balls stacked: the snowman is built, and waits for you to dress him
+  function finish(base, auto = false) {
     base.done = true;
     const [mid, head] = base.stack;
-    const g = new THREE.Group();
-    g.position.copy(head.pos);
-    // face toward the village
-    const yaw = Math.atan2(-base.pos.x, -base.pos.z);
-    g.rotation.y = yaw;
-    const hr = head.r;
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.1, 8, 6), coal);
-      eye.position.set(s * hr * 0.32, hr * 0.22, hr * 0.88);
-      g.add(eye);
-    }
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.11, hr * 0.75, 8), carrot);
-    nose.rotation.x = Math.PI / 2;
-    nose.position.set(0, 0, hr * 1.2);
-    g.add(nose);
-    for (let i = 0; i < 5; i++) {
-      const a = -0.6 + i * 0.3;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.06, 6, 4), coal);
-      m.position.set(Math.sin(a) * hr * 0.7, -hr * 0.4 - Math.cos(a * 1.4) * hr * 0.12, Math.cos(a) * hr * 0.75);
-      g.add(m);
-    }
-    const scarf = new THREE.Mesh(
-      new THREE.TorusGeometry(hr * 0.92, hr * 0.17, 8, 20),
-      new THREE.MeshStandardMaterial({ color: SCARVES[Math.floor(Math.random() * SCARVES.length)], roughness: 0.9 }),
-    );
-    scarf.rotation.x = Math.PI / 2;
-    scarf.position.y = -hr * 0.72;
-    g.add(scarf);
-    if (Math.random() < 0.5) {
-      const hat = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.55, hr * 0.55, hr * 0.8, 16), coal);
-      hat.position.y = hr * 1.15;
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.85, hr * 0.85, hr * 0.08, 16), coal);
-      brim.position.y = hr * 0.78;
-      g.add(hat, brim);
-    }
-    scene.add(g);
-    // twig arms out of the middle ball
-    const arms = new THREE.Group();
-    arms.position.copy(mid.pos);
-    arms.rotation.y = yaw;
-    for (const s of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, mid.r * 1.7, 5), twig);
-      arm.rotation.z = s * (Math.PI / 2 - 0.5);
-      arm.position.set(s * mid.r * 1.3, mid.r * 0.35, 0);
-      arms.add(arm);
-    }
-    scene.add(arms);
-    built.push({ base, face: g, arms });
-    world.colliders.push({ x: base.pos.x, z: base.pos.z, r: base.r * 0.95, br: base.r, top: head.pos.y + hr });
+    base.parts = {};
+    base.needs = new Set(PARTS);
+    base.scarfColor = SCARVES[Math.floor(Math.random() * SCARVES.length)];
+    built.push(base);
+    world.colliders.push({ x: base.pos.x, z: base.pos.z, r: base.r * 0.95, br: base.r, top: head.pos.y + head.r });
     for (let i = 0; i < 3; i++) burst(head.pos.clone().add(new THREE.Vector3(0, i * 0.4, 0)), snowWhite, 18, 3, 4);
+    if (auto) {
+      // friends' snowmen arrive already dressed, facing the village
+      const yaw = Math.atan2(-base.pos.x, -base.pos.z);
+      const front = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      for (const k of PARTS) placePart(base, k, null, front, true);
+      return;
+    }
     onBuilt?.(base);
   }
   let onBuilt = null;
+  let onDressed = null;
+
+  // ---- the parts you put on him ----
+  const PARTS = ['face', 'nose', 'scarf', 'arms', 'hat'];
+  // the ball a part belongs on, and the direction it faces (outward from that ball)
+  function placePart(base, kind, point, dirHint, quiet = false) {
+    if (!base.needs?.has(kind)) return false;
+    const [mid, head] = base.stack;
+    const ball = kind === 'arms' ? mid : head;
+    const r = ball.r;
+    // which way the part faces: from the ball's centre toward where you clicked
+    const dir = new THREE.Vector3();
+    if (point) dir.subVectors(point, ball.pos);
+    else dir.copy(dirHint);
+    if (kind !== 'hat') dir.y = kind === 'arms' ? 0 : Math.max(-0.3, Math.min(0.5, dir.y / Math.max(r, 0.01)));
+    dir.normalize();
+    if (base.front && kind !== 'face' && kind !== 'arms') dir.copy(base.front);
+    const g = new THREE.Group();
+    g.position.copy(ball.pos);
+    if (kind === 'face') {
+      // two coal eyes and a coal smile
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(r * 0.11, 8, 6), coal);
+        eye.position.set(s * r * 0.32, r * 0.22, r * 0.92);
+        g.add(eye);
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = -0.55 + i * 0.275;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r * 0.065, 6, 4), coal);
+        m.position.set(Math.sin(a) * r * 0.62, -r * 0.24 - Math.cos(a * 1.5) * r * 0.1, Math.cos(a) * r * 0.9);
+        g.add(m);
+      }
+      // whatever comes next lines up with the face
+      base.front = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+    } else if (kind === 'nose') {
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(r * 0.12, r * 0.8, 10), carrot);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 0, r * 1.25);
+      g.add(nose);
+    } else if (kind === 'scarf') {
+      const knit = new THREE.MeshStandardMaterial({ color: base.scarfColor, roughness: 0.95 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.95, r * 0.2, 10, 24), knit);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = -r * 0.75;
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(r * 0.32, r * 0.9, r * 0.12), knit);
+      tail.position.set(r * 0.45, -r * 1.15, r * 0.82);
+      tail.rotation.z = 0.15;
+      g.add(ring, tail);
+    } else if (kind === 'hat') {
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.55, r * 0.85, 20), coal);
+      crown.position.y = r * 1.22;
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.9, r * 0.08, 24), coal);
+      brim.position.y = r * 0.82;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.56, r * 0.56, r * 0.14, 20, 1, true), new THREE.MeshStandardMaterial({ color: base.scarfColor }));
+      band.position.y = r * 0.95;
+      const tilt = new THREE.Group();
+      tilt.add(crown, brim, band);
+      tilt.rotation.z = -0.12;
+      g.add(tilt);
+    } else if (kind === 'arms') {
+      // a twig arm on the side you clicked and one on the other side, waving up
+      for (const s of [1, -1]) {
+        const arm = new THREE.Group();
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, r * 1.7, 5), twig);
+        stick.position.y = r * 0.85;
+        const twigA = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, r * 0.5, 4), twig);
+        twigA.position.set(0.08, r * 1.35, 0);
+        twigA.rotation.z = -0.7;
+        const twigB = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, r * 0.45, 4), twig);
+        twigB.position.set(-0.07, r * 1.5, 0);
+        twigB.rotation.z = 0.6;
+        arm.add(stick, twigA, twigB);
+        arm.position.set(0, r * 0.2, s * r * 0.85);
+        arm.rotation.x = s * (Math.PI / 2 - 0.55);
+        g.add(arm);
+      }
+    }
+    // turn the part to face its direction (parts are built facing +z)
+    g.rotation.y = Math.atan2(dir.x, dir.z);
+    g.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
+    scene.add(g);
+    base.parts[kind] = g;
+    base.needs.delete(kind);
+    if (!quiet) {
+      g.scale.setScalar(0.01);
+      pops.push({ g, t: 0 });
+      burst(g.position.clone().add(dir.clone().multiplyScalar(r)), snowWhite, 8, 1.6, 4);
+      if (!base.needs.size) onDressed?.(base);
+    }
+    return true;
+  }
+  const pops = []; // parts popping on with a little bounce
+
+  // the snowmen still waiting for parts, and their balls (for clicking on)
+  function waiting() {
+    return built.filter((b) => b.needs?.size);
+  }
+  function pickables() {
+    const out = [];
+    for (const b of waiting()) out.push(b.mesh, ...b.stack.map((s) => s.mesh));
+    return out;
+  }
+  function baseOf(mesh) {
+    return built.find((b) => b.mesh === mesh || b.stack.some((s) => s.mesh === mesh));
+  }
 
   // build a finished snowman straight away (for friends' snowmen)
   function buildAt(x, z, radii) {
@@ -166,13 +238,17 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
     base.stack.push(mid, head);
     mid.base = head.base = base;
     restack(base);
-    const cb = onBuilt;
-    onBuilt = null;
-    finish(base);
-    onBuilt = cb;
+    finish(base, true);
   }
 
   function update(dt, player, moving, vel) {
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const p = pops[i];
+      p.t += dt;
+      const k = Math.min(1, p.t / 0.35);
+      p.g.scale.setScalar(Math.max(0.01, k * (1 + Math.sin(k * Math.PI) * 0.35)));
+      if (k >= 1) pops.splice(i, 1);
+    }
     const pr = 0.75;
     const vl = vel ? Math.hypot(vel.x, vel.z) : 0;
     for (const b of balls) {
@@ -202,7 +278,7 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
         roll(b, tmp);
         if (!hinted && b.r > 0.45) {
           hinted = true;
-          onHint?.();
+          onHint?.('roll');
         }
         // pushed into another ball?
         for (const o of balls) {
@@ -211,6 +287,11 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
           if (od > o.r + b.r * 0.9) continue;
           if (canStack(b, o) && stackOnto(b, o)) break;
           if (canStack(o, b) && !o.stack.length && stackOnto(o, b)) break;
+          // a ball too big to go on top: say why it won't stack
+          if (!tooBigHinted && (o.stack.length === 1 || b.stack.length === 1)) {
+            tooBigHinted = true;
+            onHint?.('tooBig');
+          }
           // otherwise they just bump
           const k = (o.r + b.r) / Math.max(od, 1e-4);
           b.pos.x = o.pos.x + (b.pos.x - o.pos.x) * k;
@@ -239,6 +320,7 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
   }
   let respawn = 6;
   let onHint = null;
+  let tooBigHinted = false;
 
   return {
     balls,
@@ -248,6 +330,14 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
     set onBuilt(fn) {
       onBuilt = fn;
     },
+    set onDressed(fn) {
+      onDressed = fn;
+    },
+    PARTS,
+    placePart,
+    waiting,
+    pickables,
+    baseOf,
     set onHint(fn) {
       onHint = fn;
     },

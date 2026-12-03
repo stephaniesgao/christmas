@@ -1136,6 +1136,22 @@ export function makeMug(color) {
     const rr = 0.03 + (i % 5) * 0.035;
     sp.position.set(Math.cos(a) * rr, 0.385, Math.sin(a) * rr);
     sp.rotation.set(Math.PI / 2, 0, a);
+    // where it lands on the whipped cream: on the upper outside of one of the swirl's rings,
+    // tilted to lie along the curve of the cream
+    const ring = i % 4;
+    const R = 0.16 - ring * 0.04;
+    const tube = 0.06 - ring * 0.008;
+    const phi = 0.5 + ((i * 7) % 5) * 0.18; // up around the ring, from its side toward its top
+    const ca = a + ring * 0.7;
+    const cr = R + Math.cos(phi) * (tube + 0.006);
+    const cy = 0.42 + ring * 0.06 + Math.sin(phi) * (tube + 0.006);
+    const normal = new THREE.Vector3(Math.cos(ca) * Math.cos(phi), Math.sin(phi), Math.sin(ca) * Math.cos(phi));
+    const along = new THREE.Vector3(-Math.sin(ca), 0, Math.cos(ca)).applyAxisAngle(normal, i * 1.3);
+    sp.userData.flat = { pos: sp.position.clone(), quat: sp.quaternion.clone() };
+    sp.userData.onCream = {
+      pos: new THREE.Vector3(Math.cos(ca) * cr, cy, Math.sin(ca) * cr),
+      quat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along),
+    };
     sprinkles.add(sp);
   }
   toppings.sprinkles = sprinkles;
@@ -1156,7 +1172,13 @@ export function makeMug(color) {
     setTopping(name, on) {
       toppings[name].visible = on;
       // toppings sit on top of whatever is there
-      toppings.sprinkles.position.y = toppings.cream.visible ? 0.28 : 0;
+      // sprinkles settle onto the cream's swirl when there is some, otherwise onto the cocoa
+      const onCream = toppings.cream.visible;
+      for (const sp of toppings.sprinkles.children) {
+        const at = onCream ? sp.userData.onCream : sp.userData.flat;
+        sp.position.copy(at.pos);
+        sp.quaternion.copy(at.quat);
+      }
       toppings.marshmallows.position.y = toppings.cream.visible ? 0.22 : 0;
     },
     reset() {
