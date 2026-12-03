@@ -93,6 +93,16 @@ export const sfx = {
   error() {
     bell(220, 0, 0.3, 0.08);
   },
+  // jingling sleigh bells, for Santa going over
+  sleighBells(seconds = 6) {
+    for (let i = 0; i < seconds * 7; i++) {
+      const f = 2400 + Math.random() * 900;
+      bell(f, i / 7 + Math.random() * 0.05, 0.35, 0.03 + 0.02 * Math.sin((i / (seconds * 7)) * Math.PI));
+    }
+  },
+  hoHoHo() {
+    [0, 0.42, 0.84].forEach((w) => bell(110, w, 0.5, 0.2));
+  },
   // short filtered noise bursts: snowball thud, ice crack, camera shutter
   snowThud() {
     noise(0.18, 'lowpass', 700, 0.22);
@@ -100,6 +110,16 @@ export const sfx = {
   crack() {
     noise(0.12, 'highpass', 2500, 0.18);
     bell(1320, 0.04, 0.6, 0.08);
+  },
+  door() {
+    noise(0.25, 'lowpass', 400, 0.3);
+    [1568, 1976, 2349].forEach((f, i) => bell(f, 0.05 + i * 0.05, 0.5, 0.05)); // a little door jingle
+  },
+  crackle() {
+    noise(0.03 + Math.random() * 0.04, 'highpass', 1800 + Math.random() * 2000, 0.05 + Math.random() * 0.06);
+  },
+  sip() {
+    noise(0.35, 'bandpass', 600, 0.12);
   },
   shutter() {
     noise(0.05, 'bandpass', 3000, 0.25);
