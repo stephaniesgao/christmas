@@ -1039,18 +1039,10 @@ body.photo-mode #prompt {
 .cel { position: absolute; aspect-ratio: auto; will-change: left, top, transform; transform-origin: 50% 100%; }
 .cel img { display: block; height: 100%; width: auto; filter: drop-shadow(0 6px 6px rgba(20, 12, 30, .35)); }
 /* a gentle step bounce for walkers, a bob for the baker, a squeeze for the hug */
-.cel.walk img { animation: cel-walk .55s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-.cel.bob img { animation: cel-bob 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
-.cel.hug img { animation: cel-hug 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
 /* everyone busy at work: a quick, happy working rhythm */
 /* frame-by-frame cels: every drawing is stacked in the same spot, only one shows */
 .cel.anim img + img { position: absolute; left: 0; top: 0; }
 .cel.anim img.off { visibility: hidden; }
-.cel.busy img { animation: cel-busy .9s ease-in-out infinite; transform-origin: 50% 100%; }
-@keyframes cel-busy { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-0.8%) scale(1.01, .99); } 60% { transform: translateY(0.3%) scale(.995, 1.01); } }
-@keyframes cel-walk { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-1.6%) rotate(1deg); } }
-@keyframes cel-bob { 50% { transform: translateY(-1.2%) rotate(-1deg); } }
-@keyframes cel-hug { 50% { transform: scale(1.025, .985); } }
 .fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 /* a fine, still paper grain and a soft vignette: old-film warmth without any jitter */
 .grain { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: .16;

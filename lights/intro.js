@@ -22,7 +22,7 @@ const SCENES = [
     bg: 'street',
     cam: [[1.06, 2, 0], [1.14, -3, -1]],
     capTop: true,
-    chars: [{ frames: ['walk-1', 'walk-2', 'walk-3', 'walk-2'], fps: 4, h: 52, from: [6, 98], to: [34, 97] }],
+    chars: [{ frames: ['walk-1', 'walk-2', 'walk-3', 'walk-4', 'walk-5'], fps: 4, h: 52, from: [6, 98], to: [34, 97] }],
     fx: { snow: 0.8 },
     kicker: 'Once upon a December',
     title: 'This is Steph.',
@@ -32,7 +32,7 @@ const SCENES = [
     bg: 'home',
     cam: [[1.12, 3, 1], [1.04, -2, 0]],
     capTop: true,
-    chars: [{ frames: ['wrap-1', 'wrap-2'], fps: 2.5, h: 50, from: [42, 100], to: [46, 96] }],
+    chars: [{ frames: ['wrap-1', 'wrap-2', 'wrap-3', 'wrap-4', 'wrap-5'], fps: 2.5, h: 50, from: [42, 100], to: [46, 96] }],
     fx: { glow: [{ x: 24, y: 33, r: 14, color: '255,150,60', pulse: 0.35 }], sparkle: { x: 90, y: 30, w: 14, h: 30 }, confetti: { x: 46, y: 80, w: 34 } },
     kicker: 'Growing up',
     title: 'Wrapping presents',
@@ -42,7 +42,7 @@ const SCENES = [
     bg: 'kitchen',
     cam: [[1.04, -2, 0], [1.13, 2, -2]],
     capTop: true,
-    chars: [{ frames: ['bake-1', 'bake-2'], fps: 2.5, h: 64, from: [44, 110], to: [44, 97] }],
+    chars: [{ frames: ['bake-1', 'bake-2', 'bake-3', 'bake-4', 'bake-5'], fps: 2.5, h: 64, from: [44, 110], to: [44, 97] }],
     fx: { flour: { x: 31, y: 74 }, glow: [{ x: 8, y: 52, r: 10, color: '255,140,60', pulse: 0.3 }] },
     kicker: 'Growing up',
     title: 'Baking cookies',
@@ -51,7 +51,7 @@ const SCENES = [
   {
     bg: 'hill',
     cam: [[1.08, 3, 2], [1.08, -3, -1]],
-    chars: [{ frames: ['sleddad-1', 'sleddad-2'], fps: 3, h: 34, from: [20, 44], to: [96, 104], rot: [16, 22], ease: 'in', spray: true }],
+    chars: [{ frames: ['sleddad-1', 'sleddad-2', 'sleddad-3', 'sleddad-4', 'sleddad-5'], fps: 3, h: 34, from: [20, 44], to: [96, 104], rot: [16, 22], ease: 'in', spray: true }],
     fx: { snow: 0.6 },
     kicker: 'Growing up',
     title: 'Sledding',
@@ -61,7 +61,7 @@ const SCENES = [
     bg: 'fort',
     cam: [[1.03, 0, 0], [1.12, -3, -1]],
     capTop: true,
-    chars: [{ frames: ['movie-1', 'movie-2'], fps: 2, h: 50, from: [30, 100], to: [33, 96] }],
+    chars: [{ frames: ['movie-1', 'movie-2', 'movie-3', 'movie-4', 'movie-5'], fps: 2, h: 50, from: [30, 100], to: [33, 96] }],
     fx: { tv: { x: 85, y: 52, r: 12 }, popcorn: { x: 30, y: 68 } },
     kicker: 'Growing up',
     title: 'Movie nights',
@@ -71,7 +71,7 @@ const SCENES = [
     bg: 'station',
     cam: [[1.12, -3, 0], [1.04, 3, 0]],
     capTop: true,
-    chars: [{ frames: ['trip-1', 'trip-2', 'trip-3', 'trip-2'], fps: 4, h: 68, from: [22, 99], to: [52, 98] }],
+    chars: [{ frames: ['trip-1', 'trip-2', 'trip-3', 'trip-4', 'trip-5'], fps: 4, h: 68, from: [22, 99], to: [52, 98] }],
     fx: { snow: 0.5, steam: { x: 15, y: 28 } },
     kicker: 'Then',
     title: 'Steph grew up',
@@ -89,7 +89,7 @@ const SCENES = [
     bg: 'home',
     cam: [[1.16, -4, 0], [1.06, 0, 0]],
     capTop: true,
-    chars: [{ frames: ['hug-1', 'hug-2'], fps: 1.6, h: 88, from: [50, 110], to: [50, 102] }],
+    chars: [{ frames: ['hug-1', 'hug-2', 'hug-3', 'hug-4', 'hug-5'], fps: 1.6, h: 62, from: [50, 97], to: [50, 92] }],
     fx: { glow: [{ x: 24, y: 33, r: 14, color: '255,150,60', pulse: 0.35 }], hearts: { x: 50, y: 12 } },
     kicker: 'Coming home',
     title: 'Together for Christmas',
@@ -99,7 +99,7 @@ const SCENES = [
     bg: 'village',
     cam: [[1.02, 0, 2], [1.12, -2, -1]],
     capTop: true,
-    chars: [{ frames: ['coil-1', 'coil-2', 'coil-3', 'coil-2'], fps: 4, h: 64, from: [12, 98], to: [42, 97] }],
+    chars: [{ frames: ['coil-1', 'coil-2', 'coil-3', 'coil-4', 'coil-5'], fps: 4, h: 64, from: [12, 98], to: [42, 97] }],
     fx: { snow: 1 },
     final: true,
     kicker: 'This year',
@@ -250,6 +250,7 @@ export function showIntro(onDone) {
     last = now;
     const t = now / 1000;
     pos += (target - pos) * (1 - Math.exp(-dt * 7));
+    const moving = Math.abs(target - pos) > 0.0005;
     const f = pos * (n - 1);
     let snowAmt = 0;
     const active = [];
@@ -287,12 +288,15 @@ export function showIntro(onDone) {
         el.style.top = `${y}%`;
         el.style.transform = `translate(-50%, -100%) rotate(${rot}deg)`;
         if (c.frames) {
-          // flip to the next drawing every 1/fps seconds while the scene is on screen
+          // the drawings are a story told in order: each one is the next moment of the
+          // scene, and scrolling through the scene steps through them like a flip book
+          // (they hold still whenever the page does)
           const imgs = el.children;
-          const fi = reduce ? 0 : Math.floor(t * (c.fps || 3) + j * 0.5) % imgs.length;
+          const sp = Math.min(0.999, Math.max(0, (d + 0.6) / 1.2));
+          const fi = reduce ? 0 : Math.floor(sp * imgs.length);
           for (let q = 0; q < imgs.length; q++) imgs[q].classList.toggle('off', q !== fi);
         }
-        if (c.spray && op > 0.3 && p > 0.02 && p < 0.98) {
+        if (c.spray && moving && op > 0.3 && p > 0.02 && p < 0.98) {
           const [sx, sy, u] = toScreen(i, x - 8, y - 6);
           for (let q = 0; q < 3; q++)
             spawn({ x: sx, y: sy, vx: -40 - Math.random() * 90, vy: -50 - Math.random() * 80, life: 0, max: 0.9, kind: 'snow', size: (1.5 + Math.random() * 3) * u * 0.12 });

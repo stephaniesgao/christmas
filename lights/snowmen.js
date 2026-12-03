@@ -86,7 +86,12 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
   }
 
   function stackOnto(top, base) {
-    // the smaller ball hops onto the bigger one
+    // the smaller ball hops onto the bigger one. Whatever size it was, it's packed down
+    // to fit: a middle about three quarters of the base, a head about two thirds of the middle,
+    // so a snowman can always be finished even if the balls grew alike while you rolled them
+    const below = base.stack.length ? base.stack[base.stack.length - 1] : base;
+    top.r = Math.min(top.r, below.r * (base.stack.length ? 0.68 : 0.76));
+    place(top);
     top.base = base;
     base.stack.push(top);
     top.mesh.quaternion.identity();
@@ -99,7 +104,10 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
   function canStack(top, base) {
     if (base.base || base.done || base.r < MIN_BASE) return false;
     const below = base.stack.length ? base.stack[base.stack.length - 1] : base;
-    return base.stack.length < 2 && top.r < below.r * 0.95 && !top.stack.length;
+    // any loose ball can go on top; stackOnto packs it down to fit. When two loose balls
+    // meet, the bigger one (or the one already started as a snowman) is the base
+    if (base.stack.length >= 2 || top.stack.length) return false;
+    return base.stack.length > 0 || top.r <= below.r;
   }
 
   // three balls stacked: the snowman is built, and waits for you to dress him
@@ -287,11 +295,6 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
           if (od > o.r + b.r * 0.9) continue;
           if (canStack(b, o) && stackOnto(b, o)) break;
           if (canStack(o, b) && !o.stack.length && stackOnto(o, b)) break;
-          // a ball too big to go on top: say why it won't stack
-          if (!tooBigHinted && (o.stack.length === 1 || b.stack.length === 1)) {
-            tooBigHinted = true;
-            onHint?.('tooBig');
-          }
           // otherwise they just bump
           const k = (o.r + b.r) / Math.max(od, 1e-4);
           b.pos.x = o.pos.x + (b.pos.x - o.pos.x) * k;
@@ -320,7 +323,6 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
   }
   let respawn = 6;
   let onHint = null;
-  let tooBigHinted = false;
 
   return {
     balls,

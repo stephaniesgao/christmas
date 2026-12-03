@@ -1651,9 +1651,8 @@ const snowmen = createSnowmen({
   },
 });
 snowmen.onHint = (kind) => {
-  if (kind === 'stacked') toast('Two down! Roll a smaller snowball for his head and push it onto the top.');
-  else if (kind === 'tooBig') toast('That one is too big for the top. The head has to be smaller than the ball under it.');
-  else toast('Keep rolling! Push a smaller snowball into a big one to stack a snowman.');
+  if (kind === 'stacked') toast('Two down! Push one more snowball onto the top for his head.');
+  else toast('Keep rolling! Push one snowball into another to stack them. It packs down to fit.');
 };
 snowmen.onBuilt = (base) => {
   sfx.cabinDone();
