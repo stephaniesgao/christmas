@@ -8,6 +8,9 @@ export function createNet(handlers) {
   let code = null;
   let pending = null;
   const queue = [];
+  // everything decorated on this computer, online or not, so that opening or
+  // joining a village shares what was already done here
+  const mine = [];
 
   function connect() {
     return new Promise((resolve, reject) => {
@@ -34,6 +37,7 @@ export function createNet(handlers) {
           me = msg.id;
           code = msg.code;
           handlers.onRoom?.(msg);
+          for (const ev of mine) send({ type: 'event', event: ev });
           pending?.resolve(msg);
           pending = null;
         } else if (msg.type === 'error') {
@@ -73,6 +77,9 @@ export function createNet(handlers) {
     create: (name) => request({ type: 'create', name }),
     join: (joinCode, name) => request({ type: 'join', code: joinCode, name }),
     state: (state) => code && send({ type: 'state', state }),
-    event: (event) => code && send({ type: 'event', event }),
+    event(event) {
+      mine.push(event);
+      if (code) send({ type: 'event', event });
+    },
   };
 }

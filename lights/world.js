@@ -1408,7 +1408,7 @@ export function buildWorld(scene) {
     skyColors: () => ({ horizon: sky.skyMat.uniforms.uHorizon.value, top: sky.skyMat.uniforms.uTop.value, dawn: sky.skyMat.uniforms.uDawn.value }),
     update(dt, t, center) {
       // snap to shadow-map texels so shadows don't shimmer as she walks
-      const texel = 84 / 2048;
+      const texel = 84 / moon.shadow.mapSize.x;
       snapped.set(Math.round(center.x / texel) * texel, 0, Math.round(center.z / texel) * texel);
       moon.target.position.copy(snapped);
       moon.position.copy(snapped).add(lightOffset);

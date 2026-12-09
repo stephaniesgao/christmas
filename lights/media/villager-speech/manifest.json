@@ -1,0 +1,206 @@
+{
+  "fox|Oh, it’s beautiful! Thank you!": {
+    "file": "fox-ab87fa17e36f6bad.mp3",
+    "duration": 2.197958
+  },
+  "fox|Psst… some of the big pines hide shiny bulbs. Knock them loose with a snowball (F)!": {
+    "file": "fox-b0d87932c5792cb6.mp3",
+    "duration": 5.825083
+  },
+  "fox|Glitter bulbs make a whole strand sparkle.": {
+    "file": "fox-4a5324d855fcd65c.mp3",
+    "duration": 2.150375
+  },
+  "fox|Hey! Brrr!": {
+    "file": "fox-68b0d56a5737dac1.mp3",
+    "duration": 1.023792
+  },
+  "fox|Ha! Right on the nose!": {
+    "file": "fox-8a13231b03573ba9.mp3",
+    "duration": 1.560333
+  },
+  "fox|Oh, it’s ON now.": {
+    "file": "fox-634d1935fdd320a5.mp3",
+    "duration": 1.362042
+  },
+  "fox|Merry Christmas, Steph!": {
+    "file": "fox-f0c9153462bb706f.mp3",
+    "duration": 1.72125
+  },
+  "fox|Look at it all glow!": {
+    "file": "fox-77816dddbdebd018.mp3",
+    "duration": 1.175792
+  },
+  "fox|Best Christmas ever!": {
+    "file": "fox-e4b4262c6357f1f3.mp3",
+    "duration": 1.117667
+  },
+  "fox|Havenfall is shining!": {
+    "file": "fox-37a1324159bb37b1.mp3",
+    "duration": 1.271833
+  },
+  "bunny|Eee, my house is glowing!": {
+    "file": "bunny-582ca8e85e45ec61.mp3",
+    "duration": 1.954
+  },
+  "bunny|Snowflake bulbs make the lights chase along the wire. So pretty!": {
+    "file": "bunny-f6a29c74ab272a09.mp3",
+    "duration": 3.800167
+  },
+  "bunny|Wrap a full strand around a pine tree! Decorated trees give you ornaments to hang.": {
+    "file": "bunny-145228f817682bb3.mp3",
+    "duration": 5.061875
+  },
+  "bunny|There are bulbs frozen in the heart-shaped rink. Go skating!": {
+    "file": "bunny-e7454b9e2de40f79.mp3",
+    "duration": 3.687208
+  },
+  "bunny|Hey! Brrr!": {
+    "file": "bunny-ae455101469b69e5.mp3",
+    "duration": 0.97875
+  },
+  "bunny|Ha! Right on the nose!": {
+    "file": "bunny-a419f38a45138d21.mp3",
+    "duration": 1.570875
+  },
+  "bunny|Oh, it’s ON now.": {
+    "file": "bunny-61dfada94c8dee04.mp3",
+    "duration": 1.175708
+  },
+  "bunny|Merry Christmas, Steph!": {
+    "file": "bunny-6bc025fa299f4071.mp3",
+    "duration": 1.869083
+  },
+  "bunny|Look at it all glow!": {
+    "file": "bunny-66f2805e431c04eb.mp3",
+    "duration": 1.149167
+  },
+  "bunny|Best Christmas ever!": {
+    "file": "bunny-b83b9b66b73aea8b.mp3",
+    "duration": 1.221167
+  },
+  "bunny|Havenfall is shining!": {
+    "file": "bunny-cd849c05b90edec2.mp3",
+    "duration": 1.307667
+  },
+  "bear|Warm and bright at last. Thank you, friend.": {
+    "file": "bear-8ae384d8e98887ab.mp3",
+    "duration": 3.599208
+  },
+  "bear|Out past the cabins there’s a frozen pond. Bulbs got stuck in the ice!": {
+    "file": "bear-02cd53cd04976c00.mp3",
+    "duration": 4.819167
+  },
+  "bear|Want a souvenir? Press P for photo mode.": {
+    "file": "bear-1b6e3acf648b93c4.mp3",
+    "duration": 3.169625
+  },
+  "bear|Hey! Brrr!": {
+    "file": "bear-6db54870065f745a.mp3",
+    "duration": 1.454167
+  },
+  "bear|Ha! Right on the nose!": {
+    "file": "bear-1c76fadb7b58aa6c.mp3",
+    "duration": 1.895375
+  },
+  "bear|Oh, it’s ON now.": {
+    "file": "bear-2ed145706ce3508f.mp3",
+    "duration": 1.516667
+  },
+  "bear|Merry Christmas, Steph!": {
+    "file": "bear-316431f70f232fd2.mp3",
+    "duration": 2.113583
+  },
+  "bear|Look at it all glow!": {
+    "file": "bear-2c951402f9b8f6e4.mp3",
+    "duration": 1.324083
+  },
+  "bear|Best Christmas ever!": {
+    "file": "bear-0b1364e3b49a4d73.mp3",
+    "duration": 1.393458
+  },
+  "bear|Havenfall is shining!": {
+    "file": "bear-8d4f26cdb98e0a90.mp3",
+    "duration": 1.360333
+  },
+  "penguin|Waddle-wow! Look at those lights!": {
+    "file": "penguin-11cf795cf600c837.mp3",
+    "duration": 2.084083
+  },
+  "penguin|Snowballs! Press F and aim at a tree. Sometimes a bulb falls out.": {
+    "file": "penguin-6470cbd0318f355e.mp3",
+    "duration": 4.5075
+  },
+  "penguin|When every cabin glows, the sun comes up. I’ve been waiting all night!": {
+    "file": "penguin-d62e08afa4d899d9.mp3",
+    "duration": 4.162375
+  },
+  "penguin|Hey! Brrr!": {
+    "file": "penguin-c5e4db87a44ca014.mp3",
+    "duration": 1.0935
+  },
+  "penguin|Ha! Right on the nose!": {
+    "file": "penguin-a8c8ebe2912e2f53.mp3",
+    "duration": 1.651542
+  },
+  "penguin|Oh, it’s ON now.": {
+    "file": "penguin-1e7741f5bbc3d055.mp3",
+    "duration": 1.2855
+  },
+  "penguin|Merry Christmas, Steph!": {
+    "file": "penguin-f124ca04c29cad00.mp3",
+    "duration": 1.835292
+  },
+  "penguin|Look at it all glow!": {
+    "file": "penguin-57fbe4296b14fc54.mp3",
+    "duration": 1.104
+  },
+  "penguin|Best Christmas ever!": {
+    "file": "penguin-7ca2488e397f67fd.mp3",
+    "duration": 1.183333
+  },
+  "penguin|Havenfall is shining!": {
+    "file": "penguin-4c16dac1fa8e159a.mp3",
+    "duration": 1.291167
+  },
+  "snowman|Splendid work! Simply splendid.": {
+    "file": "snowman-9deec7ece0104731.mp3",
+    "duration": 2.332625
+  },
+  "snowman|Take a picture with P. I’ll hold very still. I always do.": {
+    "file": "snowman-24af750e01a8733d.mp3",
+    "duration": 3.665583
+  },
+  "snowman|Every cabin you light brings the morning a little closer.": {
+    "file": "snowman-6c7920deba37fc40.mp3",
+    "duration": 2.904583
+  },
+  "snowman|Hey! Brrr!": {
+    "file": "snowman-edb2faa3b76e393a.mp3",
+    "duration": 1.317833
+  },
+  "snowman|Ha! Right on the nose!": {
+    "file": "snowman-52ed5a0ea3a98f28.mp3",
+    "duration": 1.72425
+  },
+  "snowman|Oh, it’s ON now.": {
+    "file": "snowman-8efac3f48a765492.mp3",
+    "duration": 1.388958
+  },
+  "snowman|Merry Christmas, Steph!": {
+    "file": "snowman-1fa3814faf10577f.mp3",
+    "duration": 1.92875
+  },
+  "snowman|Look at it all glow!": {
+    "file": "snowman-bc13781f47903c60.mp3",
+    "duration": 1.208875
+  },
+  "snowman|Best Christmas ever!": {
+    "file": "snowman-5a0af934f11f7618.mp3",
+    "duration": 1.266708
+  },
+  "snowman|Havenfall is shining!": {
+    "file": "snowman-56204df52c0e092d.mp3",
+    "duration": 1.234625
+  }
+}

@@ -205,6 +205,24 @@ export function showIntro(onDone) {
   const g = canvas.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Decode hidden drawings up front. Never retire a pose for an undecoded image.
+  const celStates = new WeakMap();
+  cels.flat().forEach((cel) => {
+    const imgs = [...cel.children];
+    const weights = imgs.map((_, i) => i === 0 ? 1 : 0);
+    const state = { ready: imgs.map(() => false), weights, from: [...weights], target: 0, started: 0 };
+    celStates.set(cel, state);
+    cel.style.isolation = 'isolate';
+    imgs.forEach((img, i) => {
+      img.classList.remove('off');
+      img.style.opacity = String(weights[i]);
+      // Additive blending makes the two transparent cels a true crossfade,
+      // instead of dimming their shared silhouette halfway through the blend.
+      img.style.mixBlendMode = 'plus-lighter';
+      img.decode().then(() => { state.ready[i] = true; }).catch(() => {});
+    });
+  });
+
   let target = 0;
   let pos = 0;
   const readScroll = () => {
@@ -255,11 +273,20 @@ export function showIntro(onDone) {
     let snowAmt = 0;
     const active = [];
 
+    const sceneWeights = shots.map((_, i) => {
+      const d = f - i;
+      return smooth(-0.8, -0.2, d) * (1 - smooth(0.2, 0.8, d));
+    });
+    let coveredWeight = 0;
     shots.forEach((shot, i) => {
       const sc = SCENES[i];
       const d = f - i; // <0 coming up, 0 centred, >0 going past
-      const op = smooth(-0.8, -0.2, d) * (1 - smooth(0.2, 0.8, d));
-      shot.style.opacity = op.toFixed(3);
+      const op = sceneWeights[i];
+      coveredWeight += op;
+      // Incoming scenes dissolve over an opaque outgoing painting. Fading
+      // both layers independently would expose black and dim the characters.
+      const compositeOpacity = coveredWeight > 0 ? op / coveredWeight : 0;
+      shot.style.opacity = compositeOpacity.toFixed(5);
       shot.style.visibility = op > 0.003 ? 'visible' : 'hidden';
       if (op <= 0.003) return;
       active.push([i, op, d]);
@@ -294,7 +321,18 @@ export function showIntro(onDone) {
           const imgs = el.children;
           const sp = Math.min(0.999, Math.max(0, (d + 0.6) / 1.2));
           const fi = reduce ? 0 : Math.floor(sp * imgs.length);
-          for (let q = 0; q < imgs.length; q++) imgs[q].classList.toggle('off', q !== fi);
+          const state = celStates.get(el);
+          if (state.ready[fi] && fi !== state.target) {
+            state.from = [...state.weights];
+            state.target = fi;
+            state.started = now;
+          }
+          const blend = reduce ? 1 : Math.min(1, (now - state.started) / 110);
+          for (let q = 0; q < imgs.length; q++) {
+            const weight = lerp(state.from[q], q === state.target ? 1 : 0, blend);
+            state.weights[q] = weight;
+            imgs[q].style.opacity = weight.toFixed(5);
+          }
         }
         if (c.spray && moving && op > 0.3 && p > 0.02 && p < 0.98) {
           const [sx, sy, u] = toScreen(i, x - 8, y - 6);

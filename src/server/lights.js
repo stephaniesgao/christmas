@@ -57,7 +57,8 @@ wss.on('connection', (ws) => {
       code,
       id,
       log: room.log,
-      players: [...room.states.entries()].map(([pid, state]) => ({ id: pid, name: room.names.get(pid), state })),
+      // everyone already here, even if they haven't moved yet (their state fills in later)
+      players: [...room.clients.keys()].filter((pid) => pid !== id).map((pid) => ({ id: pid, name: room.names.get(pid), state: room.states.get(pid) || null })),
     });
     broadcast(room, { type: 'hello', id, name: room.names.get(id) }, id);
   }

@@ -211,13 +211,34 @@ h1 {
 }
 
 /* ---------- HUD ---------- */
-.progress-tag {
+.hud-left {
   position: fixed;
   top: 16px;
   left: 16px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+}
+.hud-left > * {
+  pointer-events: auto;
+}
+.progress-tag {
   transform: rotate(-2deg);
   transform-origin: left center;
   padding-right: 16px;
+}
+.gift-tag {
+  transform: rotate(1.5deg);
+  font-size: 15px;
+}
+.gift-tag.bump {
+  animation: gift-bump 0.5s ease;
+}
+@keyframes gift-bump {
+  40% { transform: rotate(1.5deg) scale(1.15); }
 }
 #progress-dots {
   display: flex;
@@ -299,6 +320,15 @@ h1 {
 }
 .bauble.off span {
   text-decoration: line-through;
+}
+/* music still on with the player tucked away: the note gently bobs */
+.bauble.playing span {
+  display: inline-block;
+  animation: note-bob 1.2s ease-in-out infinite;
+}
+@keyframes note-bob {
+  0%, 100% { transform: translateY(1px) rotate(-6deg); }
+  50% { transform: translateY(-3px) rotate(6deg); }
 }
 .bauble.green {
   right: 74px;
@@ -474,7 +504,7 @@ h1 {
   text-shadow: 1px 1px 0 rgba(6, 8, 24, 0.8);
 }
 
-/* the Spotify playlist, tucked into a kraft-paper card under the music ornament */
+/* the music card, tucked into a kraft-paper card under the music ornament */
 .spotify {
   position: fixed;
   top: 70px;
@@ -504,9 +534,46 @@ h1 {
   font-size: 16px;
   cursor: pointer;
 }
-.spotify-frame iframe {
-  display: block;
-  border-radius: 12px;
+.music-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 6px 6px;
+}
+.music-play {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ef6a70 0 18%, var(--red) 45%, var(--red-dark) 100%);
+  color: #fff7ea;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 2px 3px 0 rgba(8, 10, 28, 0.35);
+}
+.music-info {
+  flex: 1;
+  min-width: 0;
+}
+.music-title {
+  font-size: 15px;
+  color: #3a2716;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.music-seek {
+  width: 100%;
+  margin: 6px 0 2px;
+  accent-color: var(--red);
+  cursor: pointer;
+}
+.music-time {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-soft);
 }
 body.photo-mode .spotify,
 body.cooking .spotify {
@@ -516,16 +583,10 @@ body.cooking .spotify {
 
 /* play together: a kraft tag under the progress tag, opening a paper card */
 .together-btn {
-  position: fixed;
-  top: 100px;
-  left: 16px;
   cursor: pointer;
   transform: rotate(-1deg);
 }
 .together {
-  position: fixed;
-  top: 146px;
-  left: 16px;
   width: min(300px, calc(100vw - 32px));
   padding: 18px 18px 14px;
   border-radius: 6px;
@@ -1014,7 +1075,7 @@ body.photo-mode #prompt {
   .help {
     display: none;
   }
-  .progress-tag {
+  .hud-left {
     top: 72px;
   }
   #toast {
@@ -1184,6 +1245,11 @@ body.photo-mode .bauble.gold {
   left: 50%;
   bottom: 128px;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   gap: 6px;
   padding: 8px 10px;
   border-radius: 8px;
@@ -1221,23 +1287,6 @@ body.photo-mode .snow-kit {
   color: var(--ink-soft);
 }
 
-.spotify-alt {
-  padding: 6px 4px 2px;
-  font-size: 14px;
-  color: var(--ink-soft);
-}
-.spotify-alt a {
-  color: var(--green);
-}
-.spotify-alt button {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--red);
-  text-decoration: underline;
-  cursor: pointer;
-}
 /* the intro's song: a little prompt until it's playing */
 .intro-sound {
   position: fixed;
@@ -1253,3 +1302,168 @@ body.photo-mode .snow-kit {
   font-size: 13px;
   cursor: pointer;
 }
+
+/* ---------- the big celebration ---------- */
+body.celebrating #hud,
+body.celebrating #toast {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s;
+}
+#celebrate-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 9vh;
+  z-index: 9;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  color: #fff4dc;
+  text-shadow:
+    0 3px 0 var(--red-dark),
+    0 0 28px rgba(255, 200, 110, 0.7);
+}
+#celebrate-banner .kicker {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 24px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #ffe3a6;
+}
+#celebrate-banner h1 {
+  margin: 4px 0 0;
+  font-family: var(--display);
+  font-size: clamp(44px, 8vw, 96px);
+  line-height: 1;
+}
+#celebrate-banner h1 span {
+  display: inline-block;
+  opacity: 0;
+}
+#celebrate-banner .sub {
+  margin: 10px 0 0;
+  font-family: var(--hand);
+  font-size: clamp(22px, 3vw, 32px);
+}
+#celebrate-skip {
+  z-index: 9;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  text-align: center;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 17px;
+  color: rgba(255, 244, 220, 0.6);
+  text-shadow: none;
+}
+#celebrate-banner.show {
+  animation: banner-life 8s ease forwards;
+}
+#celebrate-banner.show h1 span {
+  animation: word-pop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+}
+#celebrate-banner.show h1 span:nth-child(1) { animation-delay: 0.3s; }
+#celebrate-banner.show h1 span:nth-child(2) { animation-delay: 0.65s; }
+#celebrate-banner.show h1 span:nth-child(3) { animation-delay: 1s; }
+body.celebrating #celebrate-skip {
+  opacity: 1;
+  transition: opacity 1s 3s;
+}
+@keyframes banner-life {
+  0% { opacity: 0; transform: translateY(-14px); }
+  6% { opacity: 1; transform: none; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes word-pop {
+  0% { opacity: 0; transform: scale(0.3) rotate(-8deg); }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #celebrate-banner.show h1 span { animation: none; opacity: 1; }
+}
+.finale-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 14px;
+  justify-content: center;
+  margin-top: 8px;
+}
+.btn.ghost {
+  background: var(--green);
+  box-shadow:
+    0 6px 0 #1d4429,
+    0 9px 0 rgba(6, 8, 24, 0.35);
+  font-size: 18px;
+}
+.btn.ghost:hover {
+  background: #387a4b;
+}
+
+/* A quiet, inspectable collection for Santa's gifts. */
+button.gift-tag { cursor: pointer; font-family: inherit; border: 0; }
+.keepsake-dialog { width: min(650px, calc(100vw - 32px)); max-height: calc(100vh - 36px); box-sizing: border-box; overflow: auto; border: 2px solid #9a7850; border-radius: 18px; padding: 26px; color: #3f2e22; background: #f4e7ce; text-align: center; box-shadow: 0 18px 70px #090e1bcc; }
+.keepsake-dialog::backdrop { background: #10182bcc; }
+.keepsake-dialog h2 { margin: 0; font-family: 'Berkshire Swash', serif; font-size: 32px; }
+.keepsake-dialog h3 { margin: 6px 0; font-size: 24px; }
+.keepsake-close { position: absolute; top: 12px; right: 14px; border: 0; background: none; color: #4a3224; font-size: 30px; cursor: pointer; }
+.keepsake-stage { height: clamp(180px, 36vh, 300px); border-radius: 12px; background: radial-gradient(ellipse, #dfcfac, #eadcbe 70%); margin-top: 16px; }
+.keepsake-stage canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.keepsake-description { max-width: 430px; margin: 8px auto; font-size: 16px; }
+.keepsake-help { opacity: .7; font-size: 13px; }
+.keepsake-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.keepsake-grid button { min-height: 52px; border: 1px solid #ab9270; border-radius: 9px; padding: 7px; background: #e8d6b3; color: #443020; font: inherit; font-size: 14px; cursor: pointer; }
+.keepsake-grid button[aria-pressed='true'] { background: #315441; color: #fff2d8; border-color: #315441; }
+.keepsake-grid button:disabled { opacity: .45; cursor: default; }
+@media(max-width: 480px) { .keepsake-dialog { padding: 22px 16px 16px; } .keepsake-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.inventory-tabs { display: flex; gap: 8px; margin: 16px 0 4px; justify-content: center; }
+.inventory-tabs button { flex: 1; max-width: 220px; border: 1px solid #a58a64; border-radius: 9px; padding: 9px 12px; background: #e7d4b0; color: #443020; font: inherit; cursor: pointer; }
+.inventory-tabs button[aria-selected="true"] { background: #315441; color: #fff2d8; border-color: #315441; }
+.inventory-equip { margin: 6px auto; }
+.inventory-dialog .keepsake-stage { height: clamp(150px, 29vh, 250px); }
+.inventory-dialog .keepsake-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.inventory-dialog .keepsake-description { min-height: 2em; }
+@media (max-width:480px) { .inventory-dialog .keepsake-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .gift-tag { max-width: calc(100vw - 32px); } }
+
+/* Santa's velvet sack: a gathered opening, gold cord and stitched pockets. */
+button.gift-tag {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 15px 6px 8px;
+  background: linear-gradient(125deg, #a7463b, #752a2c); color: #fff0cc;
+  border: 1px solid #d4ab70; border-radius: 14px 12px 18px 18px;
+  box-shadow: inset 0 0 0 3px #ffffff08, 2px 4px 8px #10142166;
+  font-family: var(--hand); font-size: 19px;
+}
+button.gift-tag::before, button.gift-tag::after { content: none; }
+.inventory-sack-icon { width: 30px; height: 34px; flex-shrink: 0; filter: drop-shadow(0 2px 1px #30171d55); }
+button.gift-tag:hover { background: linear-gradient(125deg, #b65144, #873335); }
+button.gift-tag:focus-visible, .inventory-dialog button:focus-visible { outline: 3px solid #efce8f; outline-offset: 4px; }
+.inventory-dialog {
+  border: 2px solid #d4ab70; border-radius: 62px 62px 90px 90px / 40px 40px 65px 65px;
+  padding: 32px 32px 38px; color: #f8e7c6;
+  background: repeating-linear-gradient(93deg, #ffffff02 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at 35% 15%, #b55243, #863334 65%, #63282e);
+  box-shadow: inset 0 0 0 7px #391b2522, inset 0 0 0 9px #efce8f33, 0 24px 80px #090e1bcc;
+}
+.inventory-dialog::backdrop { background: #101820ba; }
+.sack-cinch { position: relative; height: 22px; margin: 0 28px 12px; border-top: 5px double #e4c18a; border-radius: 50%; }
+.sack-cinch::before, .sack-cinch::after { content: ''; position: absolute; top: -12px; width: 28px; height: 16px; border: 3px solid #e4c18a; border-radius: 70% 40% 60% 40%; }
+.sack-cinch::before { left: calc(50% - 29px); transform: rotate(20deg); }
+.sack-cinch::after { left: 50%; transform: rotate(-20deg); }
+.sack-cinch span { position: absolute; top: 1px; left: 50%; height: 23px; border-left: 3px solid #e4c18a; transform: rotate(-25deg); }
+.inventory-dialog h2 { color: #fff0cf; text-shadow: 0 2px 2px #402027; }
+.inventory-dialog .keepsake-close { color: #f9e4bc; right: 23px; top: 15px; }
+.inventory-dialog .keepsake-stage { border: 1px solid #e7bf7c66; border-radius: 40% 40% 20px 20px; background: radial-gradient(ellipse at 50% 60%, #f0dfb8, #d1b387 65%, #a87359); box-shadow: inset 0 4px 16px #53252933; }
+.inventory-tabs button { border: 1px dashed #dfbd86; border-radius: 10px 10px 16px 16px; background: #59283166; color: #f7e6c5; }
+.inventory-tabs button[aria-selected="true"] { border-color: #e7d1a2; background: #304d40; color: #fff0cf; box-shadow: inset 0 0 0 3px #ffffff08; }
+.inventory-dialog .keepsake-grid button { border: 1px dashed #cda674; background: #54252e66; color: #f6e4c4; border-radius: 9px 9px 18px 18px; box-shadow: inset 0 -4px 8px #30182122; }
+.inventory-dialog .keepsake-grid button[aria-pressed='true'] { background: #304d40; border-color: #f0d49e; }
+.inventory-dialog .inventory-equip { background: #304d40; color: #fff0cf; border: 1px solid #d7b778; }
+@media(max-width:480px) { .inventory-dialog { padding: 28px 18px 30px; border-radius: 38px 38px 48px 48px; } .sack-cinch { margin-inline: 20px; } }

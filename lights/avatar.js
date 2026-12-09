@@ -414,7 +414,15 @@ function santaHat() {
   const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 2), white());
   pom.position.set(0.69, 1.96, -0.16);
   g.add(tip, pom);
-  return tilted(g, -0.16);
+  // A miniature hat perched on her anatomical left (+X), rather than a cap
+  // pulled over the hair. Pivot at the fur rim so the tilt stays seated on top.
+  const perched = new THREE.Group();
+  g.position.set(0, -1.52, -0.05);
+  perched.add(g);
+  perched.scale.setScalar(0.48);
+  perched.position.set(0.28, 1.9, 0.05);
+  perched.rotation.set(-0.1, 0, -0.22);
+  return perched;
 }
 function topHat(color) {
   const g = new THREE.Group();

@@ -133,18 +133,18 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
   let onDressed = null;
 
   // ---- the parts you put on him ----
-  const PARTS = ['face', 'nose', 'scarf', 'arms', 'hat'];
+  const PARTS = ['face', 'nose', 'scarf', 'buttons', 'arms', 'hat'];
   // the ball a part belongs on, and the direction it faces (outward from that ball)
   function placePart(base, kind, point, dirHint, quiet = false) {
     if (!base.needs?.has(kind)) return false;
     const [mid, head] = base.stack;
-    const ball = kind === 'arms' ? mid : head;
+    const ball = kind === 'arms' || kind === 'buttons' ? mid : head;
     const r = ball.r;
     // which way the part faces: from the ball's centre toward where you clicked
     const dir = new THREE.Vector3();
     if (point) dir.subVectors(point, ball.pos);
     else dir.copy(dirHint);
-    if (kind !== 'hat') dir.y = kind === 'arms' ? 0 : Math.max(-0.3, Math.min(0.5, dir.y / Math.max(r, 0.01)));
+    if (kind !== 'hat') dir.y = kind === 'arms' || kind === 'buttons' ? 0 : Math.max(-0.3, Math.min(0.5, dir.y / Math.max(r, 0.01)));
     dir.normalize();
     if (base.front && kind !== 'face' && kind !== 'arms') dir.copy(base.front);
     const g = new THREE.Group();
@@ -164,6 +164,15 @@ export function createSnowmen({ scene, world, resolve, burst, snowWhite, isFree 
       }
       // whatever comes next lines up with the face
       base.front = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+      // Buttons may have been placed first; keep them facing the finished face.
+      if (base.parts.buttons) base.parts.buttons.rotation.y = Math.atan2(base.front.x, base.front.z);
+    } else if (kind === 'buttons') {
+      for (const height of [0.45, 0, -0.45]) {
+        const button = new THREE.Mesh(new THREE.SphereGeometry(r * 0.11, 8, 6), coal);
+        button.scale.z = 0.6;
+        button.position.set(0, r * height, r * Math.sqrt(1 - height * height) + r * 0.035);
+        g.add(button);
+      }
     } else if (kind === 'nose') {
       const nose = new THREE.Mesh(new THREE.ConeGeometry(r * 0.12, r * 0.8, 10), carrot);
       nose.rotation.x = Math.PI / 2;

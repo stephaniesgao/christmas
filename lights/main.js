@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createKeepsakeCollection } from './keepsakes.js';
+import { loadInventory, saveInventory } from './inventory-store.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -8,13 +10,14 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { buildWorld, CABIN, getGlowTexture } from './world.js';
-import { sfx, setMusic } from './audio.js';
+import { sfx, setMusic, getMusic, isMusicOn } from './audio.js';
 import { createVillagers } from './villagers.js';
 import { buildLodge, buildInterior, makeMug } from './lodge.js';
 import { showIntro } from './intro.js';
 import { createNet } from './net.js';
 import { createSnowmen } from './snowmen.js';
 import { createSanta } from './santa.js';
+import { createCelebration } from './celebrate.js';
 import { OPTIONS, DEFAULT_LOOK, cleanLook, makeLookUniforms, applyLookUniforms, lookShader, buildAccessories, tagParts } from './avatar.js';
 
 // ---------- tuning ----------
@@ -27,10 +30,15 @@ const PALETTE = ['#ff4d63', '#ffcf4a', '#5ef0a6', '#5aaeff', '#f08cff', '#fff0c0
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Keep the original crisp Retina rendering; apply DPR only once in each pass.
+const maxRenderRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+let renderRatio = maxRenderRatio();
+renderer.setPixelRatio(renderRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Refresh shadows once per frame, not again for the AO normal-buffer render.
+renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
@@ -48,6 +56,9 @@ const composer = new EffectComposer(
   renderer,
   new THREE.WebGLRenderTarget(rtSize.x, rtSize.y, { samples: 4, type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(rtSize.x, rtSize.y, THREE.UnsignedIntType) }),
 );
+// With a supplied target the composer treats its dimensions as CSS pixels.
+// Reset them before addPass() applies DPR, otherwise effect buffers get DPR twice.
+composer.setSize(window.innerWidth, window.innerHeight);
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 const gtao = new GTAOPass(scene, camera, rtSize.x, rtSize.y, undefined, {
@@ -138,6 +149,12 @@ const grade = new ShaderPass({
     }`,
 });
 composer.addPass(grade);
+// Full-resolution normals keep the hand-inked edges and contact shadows crisp.
+function resizeDetailPass() {
+  gtao.setSize(rtSize.x, rtSize.y);
+  outline.uniforms.uTexel.value.set(1 / gtao.normalRenderTarget.width, 1 / gtao.normalRenderTarget.height);
+}
+resizeDetailPass();
 
 const world = buildWorld(scene);
 const { cabins, tree, colliders } = world;
@@ -187,6 +204,8 @@ const ui = {
   hint: $('hint'),
   progress: $('progress-dots'),
   progressText: $('progress-text'),
+  gifts: $('gift-tag'),
+  giftsText: $('gift-text'),
   count: $('strand-count'),
   toast: $('toast'),
   music: $('music-toggle'),
@@ -194,6 +213,8 @@ const ui = {
   helpToggle: $('help-toggle'),
   finale: $('finale'),
   finaleClose: $('finale-close'),
+  finaleAgain: $('finale-again'),
+  celebrateBanner: $('celebrate-banner'),
   loading: $('loading'),
   photoBtn: $('photo-toggle'),
   dressBtn: $('dress-toggle'),
@@ -301,6 +322,7 @@ function updateOrnamentUI() {
     btn.classList.toggle('selected', state.selectedOrnament === kind);
     btn.setAttribute('aria-pressed', String(state.selectedOrnament === kind));
   }
+  updateGiftUI();
 }
 
 // little cabin sketches whose windows warm up as each cabin is decorated
@@ -329,6 +351,7 @@ function toast(msg) {
 
 // ---------- game state ----------
 const state = {
+  keepsakes: [],
   inside: false,
   cocoaActive: false,
   mug: null,
@@ -345,6 +368,10 @@ const state = {
   finaleShown: false,
   fullWarned: false,
 };
+
+// Personal earned items survive reloads; placed village decorations stay separate.
+Object.assign(state, loadInventory());
+updateOrnamentUI();
 
 // ---------- player ----------
 const player = new THREE.Group();
@@ -797,7 +824,16 @@ function cameraBlocked(p, from) {
 let camDist = orbit.dist;
 const cocoaCam = new THREE.Vector3();
 const cocoaLook = new THREE.Vector3();
+let santaShotBlend = 0;
+const santaShotPosition = new THREE.Vector3();
+const santaShotTarget = new THREE.Vector3();
 function updateCamera(dt) {
+  if (!state.playing || state.inside || state.photo || state.dressing ||
+      state.cocoaActive || state.fading || state.celebrating) santaShotBlend = 0;
+  if (state.celebrating) {
+    celebration.flightPose(camera, clock.elapsedTime);
+    return;
+  }
   // making hot chocolate: a close look at the counter
   if (state.cocoaActive) {
     // aim a little to the right so the stove and mug sit left of the recipe card
@@ -870,7 +906,21 @@ function updateCamera(dt) {
   camDist += (allowed - camDist) * (1 - Math.exp(-dt * (allowed < camDist ? 18 : 4)));
   camera.position.copy(camTarget).addScaledVector(dir, camDist);
   if (camera.position.y < 0.6) camera.position.y = 0.6;
-  camera.lookAt(camTarget);
+  // Briefly frame the delivery, then return smoothly without changing her orbit.
+  const canShowDelivery = state.playing && !state.inside && !state.photo &&
+    !state.dressing && !state.fading && !state.celebrating;
+  const shot = canShowDelivery ? santa.getDeliveryShot(camera.aspect) : null;
+  if (shot) {
+    santaShotPosition.copy(shot.position);
+    santaShotTarget.copy(shot.target);
+  }
+  santaShotBlend += ((shot ? 1 : 0) - santaShotBlend) * (1 - Math.exp(-dt * 5));
+  if (!canShowDelivery) santaShotBlend = 0;
+  if (santaShotBlend > 0.001) {
+    camera.position.lerp(santaShotPosition, santaShotBlend);
+    cocoaLook.lerpVectors(camTarget, santaShotTarget, santaShotBlend);
+    camera.lookAt(cocoaLook);
+  } else camera.lookAt(camTarget);
 }
 
 // ---------- collisions ----------
@@ -914,13 +964,51 @@ function resolveCollisions(p, pr = 0.8) {
   }
 }
 
+// Peers stay solid without changing their network-owned positions. Remove only
+// inward velocity, so walking diagonally past someone slides instead of snagging.
+function resolveFriendCollisions(p, previous, radius = 0.8) {
+  let collided = false;
+  for (const f of friends.values()) {
+    const st = f.state;
+    if (!st || !f.hasPosition || Boolean(st.inside) !== state.inside) continue;
+    const other = f.group.position;
+    if (Math.abs(p.y - other.y) >= 2.8) continue;
+    let dx = p.x - other.x, dz = p.z - other.z;
+    let distance = Math.hypot(dx, dz);
+    const separation = radius + (st.angel ? 1.1 : 0.8);
+    if (distance >= separation) continue;
+    if (distance < 0.0001) {
+      dx = previous.x - other.x;
+      dz = previous.z - other.z;
+      distance = Math.hypot(dx, dz);
+      // Exact shared spawns separate in opposite directions on the two clients.
+      if (distance < 0.0001) {
+        dx = String(net.id || 'local') < String(f.id) ? -1 : 1;
+        dz = 0;
+        distance = 1;
+      }
+    }
+    collided = true;
+    const nx = dx / distance, nz = dz / distance;
+    p.x = other.x + nx * separation;
+    p.z = other.z + nz * separation;
+    const inward = vel.x * nx + vel.z * nz;
+    if (inward < 0) {
+      vel.x -= inward * nx;
+      vel.z -= inward * nz;
+    }
+  }
+  return collided;
+}
+const previousPlayerPosition = new THREE.Vector3();
+
 function updatePlayer(dt) {
   const fwd = new THREE.Vector3(-Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw));
   const right = new THREE.Vector3(Math.cos(orbit.yaw), 0, -Math.sin(orbit.yaw));
   const wish = new THREE.Vector3()
     .addScaledVector(fwd, move.f - move.b)
     .addScaledVector(right, move.r - move.l);
-  const moving = wish.lengthSq() > 0 && state.playing && !state.photo && !state.cocoaActive && !state.fading && !state.angel && !state.dressing;
+  const moving = wish.lengthSq() > 0 && state.playing && !state.photo && !state.cocoaActive && !state.fading && !state.angel && !state.dressing && !state.celebrating;
   const pond = world.pond;
   state.skating = !state.inside && pond.contains(player.position.x, player.position.z, 0.4);
   const speed = state.skating ? 12 : move.sprint ? 15 : 9;
@@ -931,9 +1019,17 @@ function updatePlayer(dt) {
   if (state.skating && Math.hypot(vel.x, vel.z) > 5 && Math.random() < dt * 14) {
     burst(player.position.clone().add(new THREE.Vector3(0, 0.15, 0)), iceSpray, 2, 1.6);
   }
+  previousPlayerPosition.copy(player.position);
   player.position.addScaledVector(vel, dt);
 
   resolveCollisions(player.position);
+  if (state.playing && !state.fading) {
+    // Recheck the scenery after a peer collision so a bump cannot push her into a wall.
+    for (let pass = 0; pass < 3; pass++) {
+      if (!resolveFriendCollisions(player.position, previousPlayerPosition)) break;
+      resolveCollisions(player.position);
+    }
+  }
   if (!state.inside) snowmen.update(dt, player.position, moving, vel);
 
   // gravity, landing on the ground or the raised lodge porch
@@ -1401,8 +1497,11 @@ const villagers = createVillagers(scene, cabins, CABIN, colliders);
 let night = 1;
 function updateTimeOfDay(dt) {
   const done = cabins.filter((c) => c.complete).length;
-  const target = (done / cabins.length) * 0.8 + (tree.lit ? 0.2 : 0);
-  state.timeK += (target - state.timeK) * (1 - Math.exp(-dt * 0.35));
+  let target = (done / cabins.length) * 0.8 + (tree.lit ? 0.2 : 0);
+  // the fireworks show happens under a dark sky; the sunrise comes after it
+  const showOn = celebration.startedAt > 0 && clock.elapsedTime - celebration.startedAt < celebration.length;
+  if (showOn) target = 0.12;
+  state.timeK += (target - state.timeK) * (1 - Math.exp(-dt * (showOn ? 0.9 : 0.35)));
   world.setTimeOfDay(state.timeK);
   refreshEnvironment(state.timeK);
   renderer.toneMappingExposure = 1.05 - state.timeK * 0.08;
@@ -1563,12 +1662,13 @@ function leaveTracks(sp, ground) {
 let printRefresh = 0;
 
 // ---------- Santa flies over ----------
-// The first flyover comes a few minutes in, then every half hour. He drops a present
-// by the great tree; open it for a handful of ornaments.
-const SANTA_FIRST = 240;
-const SANTA_EVERY = 1800;
+// The first flyover comes a minute and a half in, then every ten minutes. He scatters
+// presents across the village; walk into one to collect it (and the ornaments inside).
+const SANTA_FIRST = 90;
+const SANTA_EVERY = 240;
 let santaTimer = SANTA_FIRST;
 const presents = []; // { p, opened, t }
+let lastGiftNote = -99;
 const santa = createSanta({
   scene,
   sfx,
@@ -1580,34 +1680,69 @@ const santa = createSanta({
     glow.position.y = 0.6;
     p.add(glow);
     presents.push({ p, glow, opened: false, t: 0 });
-    toast('🎁 Santa dropped a present by the great tree!');
+    // one note per flyover, not one per present
+    if (clock.elapsedTime - lastGiftNote > 8) {
+      lastGiftNote = clock.elapsedTime;
+      toast('🎁 Santa dropped a special present somewhere in the village! Find it to unwrap a keepsake.');
+    }
   },
 });
 function nearestPresent() {
-  return presents.find((pr) => !pr.opened && Math.hypot(pr.p.position.x - player.position.x, pr.p.position.z - player.position.z) < 2.6);
+  return presents.find((pr) => !pr.opened && Math.hypot(pr.p.position.x - player.position.x, pr.p.position.z - player.position.z) < 1.8);
 }
-function openPresent() {
-  const pr = nearestPresent();
+// each of Santa's special presents holds one keepsake; find them all
+const KEEPSAKES = [
+  { icon: '🔮', name: 'Snow Globe' },
+  { icon: '🚂', name: 'Toy Train' },
+  { icon: '🧸', name: 'Teddy Bear' },
+  { icon: '🔔', name: 'Silver Sleigh Bell' },
+  { icon: '🧦', name: 'Monogrammed Stocking' },
+  { icon: '🍪', name: 'Gingerbread House' },
+  { icon: '🎻', name: 'Wind-up Music Box' },
+  { icon: '⭐', name: 'Golden Star' },
+];
+const keepsakeCollection = createKeepsakeCollection({
+  items: KEEPSAKES, getUnlocked: () => state.keepsakes,
+  getDecorations: () => Object.entries(ORNAMENTS).map(([kind, item]) => ({ kind, name: item.label, count: state.ornaments[kind] })),
+  makeDecoration: makeOrnament,
+  onEquip(kind) {
+    if (state.selectedOrnament !== kind) selectOrnament(kind);
+    toast(`Click a nearby tree to hang your ${ORNAMENTS[kind].label}.`);
+  },
+  onToggle(open) { if (open) { for (const key of Object.keys(move)) move[key] = 0; vel.set(0, 0, 0); } },
+});
+ui.gifts.addEventListener('click', () => keepsakeCollection.open());
+function updateGiftUI() {
+  ui.gifts.classList.remove('hidden');
+  ui.giftsText.textContent = 'Inventory';
+  saveInventory(state);
+  ui.gifts.classList.remove('bump');
+  void ui.gifts.offsetWidth;
+  ui.gifts.classList.add('bump');
+}
+function openPresent(pr = nearestPresent()) {
   if (!pr) return;
   pr.opened = true;
   pr.t = 0;
   sfx.cabinDone();
-  const kinds = Object.keys(ORNAMENTS);
-  const got = {};
-  for (let i = 0; i < 4; i++) {
-    const k = kinds[Math.floor(Math.random() * kinds.length)];
-    state.ornaments[k] += 1;
-    got[k] = (got[k] || 0) + 1;
+  for (let i = 0; i < 8; i++) {
+    pendingFireworks.push({ at: clock.elapsedTime + i * 0.1, pos: pr.p.position.clone().add(new THREE.Vector3(0, 1.2, 0)), color: new THREE.Color(PALETTE[i % PALETTE.length]), n: 18, speed: 4.5 });
   }
-  updateOrnamentUI();
-  ui.tray.classList.remove('hidden');
-  for (let i = 0; i < 5; i++) {
-    pendingFireworks.push({ at: clock.elapsedTime + i * 0.1, pos: pr.p.position.clone().add(new THREE.Vector3(0, 1.2, 0)), color: new THREE.Color(PALETTE[i % PALETTE.length]), n: 16, speed: 4 });
+  const left = KEEPSAKES.map((_, i) => i).filter((i) => !state.keepsakes.includes(i));
+  if (!left.length) {
+    toast('🎁 Another gift from Santa! You already have every keepsake. Merry Christmas!');
+    return;
   }
-  toast(`🎁 From Santa: ${Object.entries(got).map(([k, n]) => `${n} ${ORNAMENTS[k].label}${n > 1 ? 's' : ''}`).join(', ')}!`);
+  const pick = left[Math.floor(Math.random() * left.length)];
+  state.keepsakes.push(pick);
+  updateGiftUI();
+  keepsakeCollection.open(pick);
+  const k = KEEPSAKES[pick];
+  const done = state.keepsakes.length === KEEPSAKES.length;
+  toast(`${k.icon} You found the ${k.name}! (${state.keepsakes.length} of ${KEEPSAKES.length} keepsakes)${done ? ' You found them all!' : ''}`);
 }
 function updateSanta(dt, t) {
-  if (state.playing && !state.inside) {
+  if (state.playing && !state.inside && !state.photo && !state.dressing && !state.fading) {
     santaTimer -= dt;
     if (santaTimer <= 0) {
       santaTimer = SANTA_EVERY;
@@ -1620,6 +1755,8 @@ function updateSanta(dt, t) {
     pr.glow.material.opacity = 0.35 + Math.sin(t * 3) * 0.15;
     if (!pr.opened) {
       pr.p.position.y = Math.abs(Math.sin(t * 2.5)) * 0.08;
+      // walking into a present collects it
+      if (state.playing && Math.hypot(pr.p.position.x - player.position.x, pr.p.position.z - player.position.z) < 1.8) openPresent(pr);
       continue;
     }
     // the lid pops off, then the box shrinks away
@@ -1661,13 +1798,13 @@ snowmen.onBuilt = (base) => {
   state.ornaments[k] += 1;
   updateOrnamentUI();
   ui.tray.classList.remove('hidden');
-  toast(`⛄ You built a snowman! He gave you a ${ORNAMENTS[k].label}. Now give him a face, a nose, a scarf, arms and a hat.`);
+  toast(`⛄ You built a snowman! He gave you a ${ORNAMENTS[k].label}. Now give him a face, a nose, a scarf, buttons, arms and a hat.`);
   updateSnowKit();
   const [mid, head] = base.stack;
   net.event({ k: 'snowman', p: [+base.pos.x.toFixed(2), +base.pos.z.toFixed(2)], r: [base.r, mid.r, head.r].map((v) => +v.toFixed(2)) });
 };
 // the snowman kit: pick a part, then click the snowman to put it on
-const SNOW_PARTS = { face: '⚫ Face', nose: '🥕 Nose', scarf: '🧣 Scarf', arms: '🌿 Arms', hat: '🎩 Hat' };
+const SNOW_PARTS = { face: '⚫ Face', nose: '🥕 Nose', scarf: '🧣 Scarf', buttons: '⚫ Buttons', arms: '🌿 Arms', hat: '🎩 Hat' };
 const snowKit = document.getElementById('snow-kit');
 const snowKitButtons = {};
 for (const [kind, label] of Object.entries(SNOW_PARTS)) {
@@ -1989,7 +2126,6 @@ function updateLodgeInteractions(dt, t) {
     const d = Math.hypot(player.position.x - lodge.doorSpot.x, player.position.z - lodge.doorSpot.z);
     if (d < 2.8) setPrompt('Go inside', enterLodge);
     else if (state.angel) setPrompt(null);
-    else if (nearestPresent()) setPrompt("Open Santa's present", openPresent);
     else if (nearestWrappable()) setPrompt('Wrap your lights around this tree', wrapNearest);
     else if (state.mug) setPrompt('Sip your hot chocolate', sipMug);
     else if (!state.skating && world.drifts.moundAt(player.position.x, player.position.z, 2.6)) setPrompt('Make a snow angel', startSnowAngel);
@@ -2202,35 +2338,53 @@ function serveCocoa() {
   const n = cocoa.toppings.size;
   toast(n >= 3 ? 'The fanciest hot chocolate in Havenfall! Press E to sip.' : 'Mmm, hot chocolate! Press E to sip.');
 }
-// where the mug sits relative to her hand bone (model units): in front of the mitten
+// Mug geometry is in world metres (makeMug): the back of its rim meets her lips.
 const MUG_HOLD = new THREE.Vector3(-0.04, -0.1, 0.17);
+const SIP_DURATION = 1.8;
+const MUG_LIP = new THREE.Vector3(0, 0.42, -0.22);
 const mugTmp = new THREE.Vector3();
+const mugRimOffset = new THREE.Vector3();
+const mugHandQ = new THREE.Quaternion();
+const mugBodyQ = new THREE.Quaternion();
+const mugTiltQ = new THREE.Quaternion();
+const mugTiltAxis = new THREE.Vector3(1, 0, 0);
+function sipPose(time) {
+  // Raise upright, settle at the lips, take a small sip, straighten, then lower.
+  const lift = smooth(0, 0.45, time) * (1 - smooth(1.15, SIP_DURATION, time));
+  const tilt = smooth(0.48, 0.7, time) * (1 - smooth(0.95, 1.12, time));
+  return { lift, tilt };
+}
 function sipMug() {
-  if (!state.mug || state.mug.sipT < 1.4) return;
+  if (!state.mug || state.mug.sipT < SIP_DURATION) return;
   state.mug.sipT = 0;
   state.mug.sips -= 1;
-  setTimeout(() => sfx.sip(), 450);
+  setTimeout(() => sfx.sip(), 700);
 }
 function updateMug(dt) {
   const m = state.mug;
   if (!m) return;
   m.sipT += dt;
-  // a sip: the mug travels from her hand up to her mouth, tips, and comes back down
   if (rig) {
-    const k = Math.min(1, m.sipT / 1.4);
-    const lift = Math.sin(k * Math.PI);
+    const { lift, tilt } = sipPose(m.sipT);
+    // Cancel the hand/arm rotation first: a raised arm must not invert the mug.
+    // Body orientation supplies her facing direction, independent of head bob.
+    body.getWorldQuaternion(mugBodyQ);
+    mugTiltQ.setFromAxisAngle(mugTiltAxis, -tilt * 0.28);
+    mugBodyQ.multiply(mugTiltQ);
+    rig.handR.getWorldQuaternion(mugHandQ);
+    m.mesh.quaternion.copy(mugHandQ.invert()).multiply(mugBodyQ);
     m.mesh.position.copy(MUG_HOLD);
-    m.mesh.rotation.set(0, 0, 0);
-    if (lift > 0.001) {
-      // her mouth, in front of her face (head bone space -> world -> hand bone space)
-      const mouth = rig.head.localToWorld(mugTmp.set(0, 1.12 - 0.7, 0.5 - 0.13 + 0.12));
-      rig.handR.worldToLocal(mouth);
-      mouth.y -= 0.18; // the mug's rim, not its base, meets her lips
-      m.mesh.position.lerpVectors(MUG_HOLD, mouth, Math.min(1, lift * 1.15));
-      m.mesh.rotation.x = -lift * 0.9;
+    if (lift > 0) {
+      rig.head.localToWorld(mugTmp.set(0, 0.42, 0.49));
+      rig.handR.worldToLocal(mugTmp);
+      // Solve the base position from the rotated rim. The rim stays at her lips
+      // throughout the drinking hold, rather than tipping across her chest.
+      mugRimOffset.copy(MUG_LIP).multiply(m.mesh.scale).applyQuaternion(m.mesh.quaternion);
+      mugTmp.sub(mugRimOffset);
+      m.mesh.position.lerpVectors(MUG_HOLD, mugTmp, lift);
     }
   }
-  if (m.sipT > 1.4 && m.sips <= 0) {
+  if (m.sipT > SIP_DURATION && m.sips <= 0) {
     if (m.mesh.parent) m.mesh.parent.remove(m.mesh);
     state.mug = null;
     toast('All gone. Toasty warm inside and out!');
@@ -2239,8 +2393,7 @@ function updateMug(dt) {
 function sipArmAngle() {
   const m = state.mug;
   if (!m) return null;
-  const k = Math.min(1, m.sipT / 1.4);
-  const lift = Math.sin(k * Math.PI);
+  const { lift } = sipPose(m.sipT);
   return { x: -0.6 - lift * 1.1, z: -0.12 + lift * 0.3 };
 }
 
@@ -2711,12 +2864,66 @@ function lightTheTree() {
   tree.litAt = clock.elapsedTime;
   sfx.finale();
   fireworks(new THREE.Vector3(0, 22, 0), 5);
-  setTimeout(() => {
-    if (!state.finaleShown) {
-      state.finaleShown = true;
-      ui.finale.classList.remove('hidden');
+  setTimeout(celebrate, 1800);
+}
+
+// ---------- the big celebration once every cabin is lit ----------
+const celebration = createCelebration({ scene, glowTexture: getGlowTexture(), sfx, camera });
+let celebrationTimers = [];
+function celebrate() {
+  // only take over the camera when she's outside and free to watch
+  const watch = state.playing && !state.inside && !state.cocoaActive && !state.dressing && !state.angel;
+  const t = clock.elapsedTime;
+  celebrationTimers.forEach(clearTimeout);
+  celebrationTimers = [];
+  ui.finale.classList.add('hidden');
+  celebration.start(t, cabins.map((c) => c.group.position.clone()));
+  villagers.cheer(t, celebration.length);
+  celebrationTimers.push(setTimeout(() => santa.fly(), 8000));
+  if (watch) {
+    state.celebrating = true;
+    celebration.beginFlight(camera, camTarget);
+    document.body.classList.add('celebrating');
+    ui.celebrateBanner.classList.remove('show');
+    void ui.celebrateBanner.offsetWidth;
+    ui.celebrateBanner.classList.add('show');
+  }
+  celebrationTimers.push(setTimeout(endCelebration, (celebration.length - 1.5) * 1000));
+}
+function endCelebration() {
+  celebrationTimers.forEach(clearTimeout);
+  celebrationTimers = [];
+  if (state.celebrating) {
+    state.celebrating = false;
+    document.body.classList.remove('celebrating');
+    ui.celebrateBanner.classList.remove('show');
+    camDist = 0.3; // ease back out to her from close in, past anything in the way
+  }
+  state.finaleShown = true;
+  ui.finale.classList.remove('hidden');
+}
+// any key or click skips the fly-around; the fireworks keep going
+function skipCelebration(e) {
+  if (!state.celebrating) return;
+  e.preventDefault?.();
+  e.stopPropagation?.();
+  endCelebration();
+}
+window.addEventListener('keydown', skipCelebration, true);
+window.addEventListener('pointerdown', skipCelebration, true);
+// the cabins' lights swell one after another, round and round the village
+function updateCelebration(dt, t) {
+  celebration.update(dt, t);
+  const local = t - celebration.startedAt;
+  if (local > 0 && local < celebration.length && celebration.startedAt > 0) {
+    const step = Math.floor(local / 0.45);
+    if (step !== updateCelebration.step) {
+      updateCelebration.step = step;
+      const c = cabins[step % cabins.length];
+      c.pulseAt = t;
+      c.pulseStrength = 1.6;
     }
-  }, 3200);
+  }
 }
 // the great tree's lights glow softly from the start, then blaze for the finale
 for (const b of tree.bulbs) {
@@ -3019,7 +3226,7 @@ function finishTree(tree, reward = true) {
   updateOrnamentUI();
   ui.tray.classList.remove('hidden');
   toast(`🌲 Tree decorated! You got ${Object.entries(got).map(([k, n]) => `${n} ${ORNAMENTS[k].label}${n > 1 ? 's' : ''}`).join(', ')}.`);
-  if (!state.selectedOrnament) setTimeout(() => toast('Pick an ornament from the tray, then click a tree to hang it.'), 3200);
+  if (!state.selectedOrnament) setTimeout(() => toast('Open your inventory (I), choose a decoration, then click a tree to hang it.'), 3200);
 }
 
 function updateToppers(t) {
@@ -3204,7 +3411,7 @@ function pickHook() {
 }
 
 function onClick() {
-  if (!state.playing || state.photo) return;
+  if (!state.playing || state.photo || keepsakeCollection.isOpen) return;
   if (state.snowPart) {
     if (!placeSnowPart()) toast('Click on your snowman to put it on him.');
     return;
@@ -3309,7 +3516,11 @@ canvas.addEventListener(
 
 const keyMap = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
 window.addEventListener('keydown', (e) => {
+  if (keepsakeCollection.isOpen) return;
   const k = e.key.toLowerCase();
+  if (k === 'i' && state.playing && !state.cocoaActive && !state.dressing) {
+    e.preventDefault(); keepsakeCollection.open(); return;
+  }
   if (keyMap[k]) {
     move[keyMap[k]] = 1;
     e.preventDefault();
@@ -3342,33 +3553,63 @@ window.addEventListener('keyup', (e) => {
 });
 window.addEventListener('blur', () => Object.assign(move, { f: 0, b: 0, l: 0, r: 0, sprint: false }));
 
-// music comes from a Spotify playlist embed; the ornament button opens and closes it
-const SPOTIFY_SRC = 'https://open.spotify.com/embed/playlist/3VK8V1tzOAGcCiuwgjOTzv?utm_source=generator&theme=0';
-// Spotify needs a signed-in, DRM-capable browser; the game's own tune always works
+// the music: one long Christmas mix, played from the music ornament's little card
 const villageTune = document.getElementById('village-tune');
-villageTune.addEventListener('click', () => {
-  const on = setMusic(villageTune.dataset.on !== '1');
-  villageTune.dataset.on = on ? '1' : '0';
-  villageTune.textContent = on ? '❚❚ pause the village tune' : '▶ play the village tune';
-});
+const musicSeek = document.getElementById('music-seek');
+const musicPos = document.getElementById('music-pos');
+const musicLen = document.getElementById('music-len');
+const fmtTime = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '--:--');
+function setVillageTune(on) {
+  const playing = setMusic(on);
+  villageTune.dataset.on = playing ? '1' : '0';
+  villageTune.textContent = playing ? '❚❚' : '▶';
+  villageTune.setAttribute('aria-label', playing ? 'Pause the music' : 'Play the music');
+  paintMusicButton();
+}
+{
+  const el = getMusic();
+  const tick = () => {
+    musicLen.textContent = fmtTime(el.duration);
+    musicPos.textContent = fmtTime(el.currentTime);
+    if (el.duration && !musicSeek.matches(':active')) musicSeek.value = String(Math.round((el.currentTime / el.duration) * 1000));
+  };
+  el.addEventListener('timeupdate', tick);
+  el.addEventListener('loadedmetadata', tick);
+  musicSeek.addEventListener('input', () => {
+    if (el.duration) el.currentTime = (Number(musicSeek.value) / 1000) * el.duration;
+    tick();
+  });
+  // keyboard focus on the slider shouldn't walk Steph around
+  musicSeek.addEventListener('keydown', (e) => e.stopPropagation());
+}
+villageTune.addEventListener('click', () => setVillageTune(villageTune.dataset.on !== '1'));
+function autoStartMusic() {
+  setMusicMode('open');
+}
+// the music ornament has three modes: 'open' (card showing, music on),
+// 'playing' (card tucked away, music still on) and 'stop' (silence)
+let musicMode = 'stop';
+function paintMusicButton() {
+  const on = isMusicOn();
+  const shown = on ? musicMode : 'stop';
+  ui.music.classList.toggle('off', !on);
+  ui.music.classList.toggle('playing', shown === 'playing');
+  ui.music.setAttribute('aria-pressed', String(on));
+  const label = !on ? 'Music off: play it (M)' : musicMode === 'open' ? 'Music on: hide the player (M)' : 'Music playing: stop it (M)';
+  ui.music.setAttribute('aria-label', label);
+  ui.music.title = label;
+}
+function setMusicMode(mode) {
+  musicMode = mode;
+  ui.spotify.classList.toggle('hidden', mode !== 'open');
+  setVillageTune(mode !== 'stop');
+}
+// click cycles: open → playing → stop → open
 function toggleMusic(force) {
-  const panel = ui.spotify;
-  const open = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
-  if (open && !panel.querySelector('iframe')) {
-    // only load Spotify once someone actually wants the music
-    const frame = document.createElement('iframe');
-    frame.src = SPOTIFY_SRC;
-    frame.title = 'Havenfall Christmas playlist';
-    frame.width = '100%';
-    frame.height = '152';
-    frame.loading = 'lazy';
-    frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-    frame.setAttribute('frameborder', '0');
-    panel.querySelector('.spotify-frame').appendChild(frame);
-  }
-  panel.classList.toggle('hidden', !open);
-  ui.music.classList.toggle('off', !open);
-  ui.music.setAttribute('aria-pressed', String(open));
+  if (force === false) return setMusicMode(isMusicOn() ? 'playing' : 'stop');
+  if (force === true) return setMusicMode('open');
+  if (musicMode !== 'stop' && !isMusicOn()) return setMusicMode('open');
+  setMusicMode({ open: 'playing', playing: 'stop', stop: 'open' }[musicMode]);
 }
 ui.music.addEventListener('click', () => toggleMusic());
 ui.togetherBtn.addEventListener('click', () => ui.together.classList.toggle('hidden'));
@@ -3483,26 +3724,32 @@ ui.hideSteph.addEventListener('click', () => {
 });
 ui.helpToggle.addEventListener('click', () => ui.help.classList.toggle('collapsed'));
 ui.finaleClose.addEventListener('click', () => ui.finale.classList.add('hidden'));
+ui.finaleAgain.addEventListener('click', () => celebrate());
 
 ui.start.addEventListener('click', () => {
   sfx.unlock();
   ui.title.classList.add('hidden');
   ui.hud.classList.remove('hidden');
   state.playing = true;
-  toast('Collect glowing bulbs to fill your strand. (The music ornament opens the playlist.)');
+  autoStartMusic();
+  toast('Collect glowing bulbs to fill your strand. (The music ornament opens the music.)');
   const joinCode = new URLSearchParams(location.search).get('join');
   if (joinCode) setTimeout(() => joinRoom(joinCode), 1500);
 });
 
-window.addEventListener('resize', () => {
+function resizeRendering() {
+  renderRatio = maxRenderRatio();
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(renderRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setPixelRatio(renderRatio);
   composer.setSize(window.innerWidth, window.innerHeight);
   renderer.getDrawingBufferSize(rtSize);
   grade.uniforms.uRes.value.copy(rtSize);
-  outline.uniforms.uTexel.value.set(1 / rtSize.x, 1 / rtSize.y);
-});
+  resizeDetailPass();
+}
+window.addEventListener('resize', resizeRendering);
 
 
 // ---------- play together ----------
@@ -3550,16 +3797,20 @@ function nameTag(text) {
   c.width = 256;
   c.height = 72;
   const g = c.getContext('2d');
-  g.fillStyle = 'rgba(246,234,216,0.95)';
+  g.fillStyle = 'rgba(35,49,42,0.9)';
   g.beginPath();
   g.roundRect(4, 8, 248, 56, 18);
   g.fill();
-  g.fillStyle = '#3a2716';
+  g.fillStyle = '#dfd1b9';
   g.font = '34px "Patrick Hand", sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 128, 38);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false, transparent: true }));
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture, color: 0xbab2a1, depthWrite: false, transparent: true,
+  }));
   sp.scale.set(2.2, 0.62, 1);
   sp.position.y = 3.9;
   return sp;
@@ -3587,7 +3838,7 @@ function addFriend(id, name, style = 'girl', quiet = false) {
   const r = {};
   for (const n of ['chest', 'head', 'armL', 'armR', 'legL', 'legR']) r[n] = model.getObjectByName(`rig-${n}`);
   scene.add(group);
-  const f = { id, style, group, body: bodyF, rig: r, target: new THREE.Vector3(), state: null, name, uniforms, lashes: model.getObjectByName('lashes'), acc: null, lookKey: null };
+  const f = { id, style, group, body: bodyF, rig: r, target: new THREE.Vector3(), hasPosition: false, state: null, name, uniforms, lashes: model.getObjectByName('lashes'), acc: null, lookKey: null };
   friends.set(id, f);
   dressFriend(f, { ...DEFAULT_LOOK, style });
   if (!quiet) toast(`${name || 'A friend'} joined the village!`);
@@ -3604,6 +3855,8 @@ function removeFriend(id) {
 function updateFriends(dt) {
   for (const f of friends.values()) {
     const st = f.state;
+    // hidden until their first position arrives, so they don't pop up in the middle of the village
+    f.group.visible = Boolean(st);
     if (!st) continue;
     if (st.lk) dressFriend(f, st.lk);
     // only show friends who are in the same place (both outside, or both in the lodge)
@@ -3611,7 +3864,8 @@ function updateFriends(dt) {
     if (f.group.parent !== wantScene) wantScene.add(f.group);
     f.group.visible = Boolean(st.inside) === state.inside;
     f.target.set(st.p[0], st.p[1], st.p[2]);
-    if (f.group.position.distanceTo(f.target) > 8) f.group.position.copy(f.target);
+    if (!f.hasPosition || f.group.position.distanceTo(f.target) > 8) f.group.position.copy(f.target);
+    f.hasPosition = true;
     f.group.position.lerp(f.target, 1 - Math.exp(-dt * 10));
     let dy = st.yaw - f.group.rotation.y;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -3743,18 +3997,35 @@ async function joinRoom(code) {
 // ---------- the opening story ----------
 // it always plays before the title card; ?skipintro jumps straight in for testing
 const params = new URLSearchParams(location.search);
-if (params.has('skipintro')) ui.title.classList.remove('hidden');
-else showIntro(() => ui.title.classList.remove('hidden'));
+let introActive = !params.has('skipintro');
+if (!introActive) ui.title.classList.remove('hidden');
+else showIntro(() => {
+  introActive = false;
+  ui.title.classList.remove('hidden');
+});
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
 camTarget.copy(player.position).add(new THREE.Vector3(0, 2.4, 0));
 
+let perfTime = 0, perfFrames = 0;
+let perfUpdate = 0, perfRender = 0;
+const debugPerformance = params.has('debug');
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.getDelta();
+  // The story has its own canvas/animation. Don't run a second 3D game beneath it,
+  // or advance gameplay while the tab is hidden. Drain the clock to avoid a jump.
+  if (introActive || document.hidden || keepsakeCollection.isOpen) {
+    perfTime = perfFrames = 0;
+    requestAnimationFrame(frame);
+    return;
+  }
+  const dt = Math.min(elapsed, 0.05);
   const t = clock.elapsedTime;
+  const frameStarted = debugPerformance ? performance.now() : 0;
 
   if (!state.playing) orbit.yaw += dt * 0.06; // slow drift behind the title screen
+  updateFriends(dt);
   updatePlayer(dt);
   updateCamera(dt);
   hovered = state.playing && !state.selectedOrnament && !state.inside ? pickHook() : null;
@@ -3778,13 +4049,13 @@ function frame() {
   updateSanta(dt, t);
   updateDressCamera(dt);
   updateFireworks(t);
+  updateCelebration(dt, t);
   if (!state.inside) updateIceBulbs(dt, t);
   updateSnowballs(dt, t);
   villagers.update(dt, t, state.inside ? farAway : player.position, camera, state.photo || state.inside);
   updateTimeOfDay(dt);
   updateSparks(dt);
   updateTree(t);
-  updateFriends(dt);
   sendMyState(dt);
   if (state.inside) interior.update(dt, t);
   else {
@@ -3797,7 +4068,30 @@ function frame() {
   grade.uniforms.uTime.value = t % 100;
   outline.uniforms.tNormal.value = gtao.normalRenderTarget.texture;
   outline.uniforms.tDepth.value = gtao.normalRenderTarget.depthTexture;
+  const renderStarted = debugPerformance ? performance.now() : 0;
+  if (debugPerformance) { renderer.info.autoReset = false; renderer.info.reset(); }
+  renderer.shadowMap.needsUpdate = true;
   composer.render();
+  if (debugPerformance) {
+    perfUpdate += renderStarted - frameStarted;
+    perfRender += performance.now() - renderStarted;
+  }
+  // Debug measurements never change image quality or disable effects.
+  perfTime += Math.min(elapsed, 0.25);
+  perfFrames++;
+  if (perfTime >= 3) {
+    const fps = perfFrames / perfTime;
+    if (debugPerformance) document.documentElement.dataset.performance = JSON.stringify({
+      fps: Math.round(fps), ratio: renderRatio,
+      canvas: [canvas.width, canvas.height],
+      effects: [composer.readBuffer.width, composer.readBuffer.height],
+      ao: [gtao.normalRenderTarget.width, gtao.normalRenderTarget.height],
+      detail: gtao.enabled, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      updateMs: Math.round(perfUpdate / perfFrames), renderMs: Math.round(perfRender / perfFrames),
+    });
+    perfTime = perfFrames = 0;
+    perfUpdate = perfRender = 0;
+  }
   if (state.snapRequested) savePhoto(); // read the canvas right after drawing it
   requestAnimationFrame(frame);
 }
@@ -3805,5 +4099,6 @@ frame();
 
 // testing helper: open with ?debug to poke at the game from the console
 if (new URLSearchParams(location.search).has('debug')) {
-  window.__lights = { state, cabins, player, orbit, camera, renderer, composer, scene, world, updateCamera, updatePlayer, updateHooks, updateGroundBulbs, updateStrands, updateCabinGlow, updateSparks, updateCoil, pickHook, updateStrandUI, hangStrand, get live() { return live; }, get rig() { return rig; }, throwAnim, throwArmAngle, villagers, throwSnowball, setPhotoMode, gtao, grade, bloom, iceBulbs, clock, pines, wrapTree, selectOrnament, placeOrnament, treeShape, finishTree, grandPine, wraps, strands, lodge, interior, enterLodge, leaveLodge, startCocoa, get cocoaState() { return cocoa; }, marks, prints, skates, startSnowAngel, snowmen, santa, setLook, get look() { return look; } };
+  window.__music = { get mode() { return musicMode; }, get on() { return isMusicOn(); }, get el() { return getMusic(); } };
+  window.__lights = { state, cabins, player, orbit, camera, renderer, composer, scene, world, updateCamera, updatePlayer, updateHooks, updateGroundBulbs, updateStrands, updateCabinGlow, updateSparks, updateCoil, pickHook, updateStrandUI, hangStrand, get live() { return live; }, get rig() { return rig; }, throwAnim, throwArmAngle, villagers, throwSnowball, setPhotoMode, gtao, grade, bloom, iceBulbs, clock, pines, wrapTree, selectOrnament, placeOrnament, treeShape, finishTree, grandPine, wraps, strands, lodge, interior, enterLodge, leaveLodge, startCocoa, get cocoaState() { return cocoa; }, marks, prints, skates, startSnowAngel, snowmen, santa, presents, openPresent, setLook, get look() { return look; }, celebrate, lightTheTree, endCelebration, tree };
 }

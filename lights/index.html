@@ -4,7 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Havenfall Lights</title>
-    <link rel="icon" href="../public/logo.ico" type="image/x-icon" />
+    <link rel="icon" href="favicon-32.png?v=painted-holly-1" type="image/png" sizes="32x32" />
+    <link rel="shortcut icon" href="favicon.ico?v=painted-holly-1" type="image/x-icon" />
+    <link rel="apple-touch-icon" href="favicon.png?v=painted-holly-1" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -56,20 +58,45 @@
     </section>
 
     <div id="hud" class="hidden">
-      <div class="tag progress-tag">
-        <span id="progress-text">0 of 5 cabins lit</span>
-        <div id="progress-dots"></div>
+      <!-- the cabin count and Play together stack in one column, so they never overlap -->
+      <div class="hud-left">
+        <div class="tag progress-tag">
+          <span id="progress-text">0 of 5 cabins lit</span>
+          <div id="progress-dots"></div>
+        </div>
+        <button type="button" id="gift-tag" class="tag gift-tag" aria-label="Open inventory" aria-keyshortcuts="I" title="Inventory (I)"><svg class="inventory-sack-icon" viewBox="0 0 64 72" aria-hidden="true"><path d="M23 19 17 5l14 4 15-5-7 16" fill="#b74d41" stroke="#f2d6a1" stroke-width="2"/><path d="M23 21C17 29 6 38 7 52c1 13 12 16 26 16s25-4 25-17C58 39 46 28 39 21Z" fill="#a93d34" stroke="#f2d6a1" stroke-width="2"/><path d="M24 26c-7 12-11 21-7 31M39 29c7 10 10 20 7 29" fill="none" stroke="#d78266" stroke-width="2"/><path d="M22 20q10 4 19 0M39 22q16-7 13 3t-13-1q9 3 12 12" fill="none" stroke="#e8c17a" stroke-width="3" stroke-linecap="round"/><path d="m30 42 2-6 2 6 6 2-6 2-2 6-2-6-6-2Z" fill="#efd69a"/></svg><span id="gift-text">Inventory</span></button>
+        <button id="together-btn" class="tag together-btn" type="button">Play together</button>
+        <section id="together" class="together hidden" aria-label="Play together">
+          <button id="together-close" class="together-x" type="button" aria-label="Close">✕</button>
+          <h3>Play together</h3>
+          <label class="field">Your name <input id="together-name" maxlength="20" placeholder="Steph" /></label>
+          <button id="together-start" class="btn" type="button">Invite a friend</button>
+          <div id="together-invite" class="invite hidden">
+            <p>Share this code with your friend:</p>
+            <div id="together-code" class="code">------</div>
+            <button id="together-copy" class="tag" type="button">Copy invite link</button>
+          </div>
+          <div id="together-join-row" class="join-row">
+            <p>Got a code from a friend?</p>
+            <div><input id="together-join-code" maxlength="6" placeholder="ABC123" autocomplete="off" /><button id="together-join" class="tag" type="button">Join</button></div>
+          </div>
+          <p id="together-status" class="status"></p>
+        </section>
       </div>
 
       <button id="music-toggle" class="bauble off" type="button" aria-label="Toggle music (M)" aria-pressed="false">
         <span aria-hidden="true">♪</span>
       </button>
+      <!-- the music card under the ornament: the Havenfall Christmas mix -->
       <div id="spotify" class="spotify hidden">
-        <div class="spotify-head"><span>Christmas playlist</span><button id="spotify-close" type="button" aria-label="Hide the player">✕</button></div>
-        <div class="spotify-frame"></div>
-        <div class="spotify-alt">
-          Not playing? <a href="https://open.spotify.com/playlist/3VK8V1tzOAGcCiuwgjOTzv" target="_blank" rel="noopener">Open in Spotify ↗</a>
-          or <button id="village-tune" type="button">▶ play the village tune</button>
+        <div class="spotify-head"><span>Christmas music</span><button id="spotify-close" type="button" aria-label="Hide the player">✕</button></div>
+        <div class="music-card">
+          <button id="village-tune" class="music-play" type="button" aria-label="Pause the music">❚❚</button>
+          <div class="music-info">
+            <div class="music-title">The Havenfall Christmas mix</div>
+            <input id="music-seek" class="music-seek" type="range" min="0" max="1000" value="0" aria-label="Seek" />
+            <div class="music-time"><span id="music-pos">0:00</span><span id="music-len">--:--</span></div>
+          </div>
         </div>
       </div>
       <button id="photo-toggle" class="bauble green" type="button" aria-label="Photo mode (P)">
@@ -97,23 +124,6 @@
       <div id="ornament-tray" class="tray hidden" aria-label="Ornaments"></div>
       <div id="snow-kit" class="snow-kit hidden" aria-label="Dress the snowman"></div>
 
-      <button id="together-btn" class="tag together-btn" type="button">Play together</button>
-      <section id="together" class="together hidden" aria-label="Play together">
-        <button id="together-close" class="together-x" type="button" aria-label="Close">✕</button>
-        <h3>Play together</h3>
-        <label class="field">Your name <input id="together-name" maxlength="20" placeholder="Steph" /></label>
-        <button id="together-start" class="btn" type="button">Invite a friend</button>
-        <div id="together-invite" class="invite hidden">
-          <p>Share this code with your friend:</p>
-          <div id="together-code" class="code">------</div>
-          <button id="together-copy" class="tag" type="button">Copy invite link</button>
-        </div>
-        <div id="together-join-row" class="join-row">
-          <p>Got a code from a friend?</p>
-          <div><input id="together-join-code" maxlength="6" placeholder="ABC123" autocomplete="off" /><button id="together-join" class="tag" type="button">Join</button></div>
-        </div>
-        <p id="together-status" class="status"></p>
-      </section>
 
       <div id="help" class="help collapsed">
         <button id="help-toggle" type="button" class="tag help-toggle">Controls</button>
@@ -126,6 +136,7 @@
           <dt>Esc / right-click</dt><dd>reel it back in</dd>
           <dt>F</dt><dd>throw a snowball</dd>
           <dt>P</dt><dd>photo mode</dd>
+          <dt>I</dt><dd>open inventory</dd>
           <dt>1–5</dt><dd>pick an ornament</dd>
           <dt>E</dt><dd>doors, the stove, sip</dd>
           <dt>Q</dt><dd>drop a bulb</dd>
@@ -156,6 +167,12 @@
     </section>
     <div id="loading">Loading…</div>
 
+    <div id="celebrate-banner" aria-live="polite">
+      <p class="kicker">every cabin is lit</p>
+      <h1><span>Havenfall</span> <span>is</span> <span>glowing!</span></h1>
+      <p class="sub">Merry Christmas, Steph</p>
+    </div>
+    <p id="celebrate-skip">press any key to skip</p>
     <section id="finale" class="overlay hidden">
       <div class="card">
         <svg class="holly" viewBox="0 0 90 44" aria-hidden="true">
@@ -170,7 +187,10 @@
         <p class="kicker">merry christmas!</p>
         <h1>The village is glowing</h1>
         <p class="story">Every cabin is lit and the great tree is shining. Keep decorating for extra sparkle.</p>
-        <button id="finale-close" class="btn" type="button">Keep decorating</button>
+        <div class="finale-buttons">
+          <button id="finale-close" class="btn" type="button">Keep decorating</button>
+          <button id="finale-again" class="btn ghost" type="button">Watch the fireworks again</button>
+        </div>
       </div>
     </section>
 
